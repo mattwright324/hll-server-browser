@@ -625,7 +625,7 @@
     function init() {
         new ClipboardJS(".clipboard");
 
-        const LATEST_SERVER_VERSION = 3037484090;
+        const LATEST_SERVER_VERSION = 3427757208;
         const gs = {
             serverVersion: {
                 24371034: "v14.?",
@@ -654,6 +654,7 @@
                 3494127296: "v20.0.2",
                 4133762762: "v20.0.3",
                 3037484090: "v21",
+                3427757208: "v22",
             },
             mapDecode: {
                 1: "Foy",
@@ -1791,6 +1792,8 @@
                 return "smolensk.webp"
             } else if (name.includes("Juno")) {
                 return "junobeach.webp"
+            } else if (name.includes("Balaton")) {
+                return "balaton.webp"
             } else {
                 return "unknown.jpg"
             }
