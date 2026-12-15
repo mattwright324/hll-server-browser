@@ -1,121 +1,16 @@
-body {
-    background-repeat: repeat;
-    font-weight: 350 !important;
-}
-
 a[href] {
     text-decoration: none;
 }
 
-#canvas-container {
-    width: 100% !important;
-    resize: vertical !important;
-    overflow: auto !important;
-}
-
 body {
     position: relative;
-}
-
-.accordion-button {
-    padding: 8px 8px;
-    font-size: 22px;
-}
-
-canvas {
-    /*border: 2px rgba(127,127,127,0.25) dashed;*/
-    border-radius: 5px;
-}
-canvas.drag-mode {
-    cursor: grab !important;
-}
-canvas.draw-mode {
-    cursor: crosshair !important;
-}
-canvas.eraser-mode {
-    cursor: crosshair !important;
-}
-canvas.polygon-mode {
-    cursor: crosshair !important;
-}
-
-.color {
-    display: inline-block;
-    width: 35px;
-    height: 30px;
-    border-radius: 5px;
-    cursor: pointer;
-    text-align: center;
-}
-.color.blue {
-    background-color: #0080ff;
-}
-.color.red {
-    background-color: #ff8080;
-}
-.color.selected {
-    border: 3px dashed lawngreen;
-}
-#text-color-div, #shape-color-div, #line-color-div {
-    flex-wrap: wrap;
-}
-#line-color-div span {
-    margin-left: 5px;
-}
-#shape-color-div span {
-    margin-left: 5px;
-}
-#text-color-div span {
-    margin-left: 5px;
-}
-
-.new-slide {
-    margin-bottom: 3px
-}
-.new-slide .bi-trash-fill {
-    color: red;
-}
-
-.slide {
-    margin-bottom: 3px
-}
-.slide .bi-trash-fill {
-    color: red;
-}
-
-#sp-grid {
-    display: grid;
-    grid-template-columns: repeat(5, 40px);
-    grid-template-rows: repeat(5, 40px);
-    column-gap: 5px;
-    row-gap: 5px;
-}
-
-.sp-toggle {
-    background: rgba(127, 127, 127, 0.5);
-    border-radius: 2px;
-    cursor: pointer;
-}
-
-.sp-toggle.selected {
-    background: rgba(0, 255, 0, 0.5);
+    background-repeat: repeat;
+    font-weight: 350 !important;
 }
 
 label a {
     margin-left: 3px;
     padding-left: 3px;
-}
-
-.sp-toggle.unavailable {
-    background: repeating-linear-gradient(
-            -45deg,
-            transparent,
-            transparent 5px,
-            rgba(127, 127, 127, 0.5) 5px,
-            rgba(127, 127, 127, 0.5) 10px
-    );
-    user-input: none;
-    cursor: default;
 }
 
 .navbar-brand {
@@ -239,17 +134,6 @@ button.loading .countdown, button.loading .spinner {
     border-bottom-right-radius: 5px;
 }
 
-@media only screen and (max-width: 768px) {
-    #canvas-container {
-        height: 450px;
-    }
-}
-@media only screen and (min-width: 769px) {
-    #canvas-container {
-        height: 800px;
-    }
-}
-
 table.dataTable tbody td {
     vertical-align: middle;
 }
@@ -271,7 +155,7 @@ table.dataTable tbody td {
 
 .badge.P {
     background-color: rgb(108, 150, 125)!important;
-    color: white!important
+    color: black!important
 }
 
 .badge.F {
@@ -307,6 +191,9 @@ table.dataTable tbody td {
     border-radius: 10px;
     border: 2px dashed transparent;
     cursor: pointer;
+    background: transparent;
+    color: inherit;
+    font: inherit;
 }
 
 .name-filter:hover {
@@ -315,63 +202,21 @@ table.dataTable tbody td {
 .name-filter.selected {
     border: 2px dashed cornflowerblue;
 }
-
-.quick-join {
-    font-weight: bold;
-    border: none;
-    color: white;
-    text-shadow: 1px 1px 6px black;
-    height: 120px;
-    width: 300px;
-    background-size: cover;
-}
-.quick-join::before {
-    content:"";
-    position:absolute;
-    left:0;
-    top:0;
-    width:100%;
-    height:100%;
-    z-index:-1;
-    filter: grayscale(50%);
-    background-size: cover;
-    border-radius: 6px;
-}
-
-.quick-join:hover {
-    filter: grayscale(0%) contrast(125%) brightness(115%);
-}
-
-.quick-join[disabled] {
-    filter: grayscale(100%) blur(1px);
-}
-
-#join-seeding {
-    border: 1px solid greenyellow;
-    color: greenyellow;
-}
-#join-seeding::before {
-    background-image: url("./seeding.webp");
-}
-
-#join-populated {
-    border: 1px solid deepskyblue;
-    color: deepskyblue;
-}
-#join-populated::before {
-    background-image: url("./populated.webp");
-}
-#join-any {
-    border: 1px solid magenta;
-    color: magenta;
-}
-#join-any::before {
-    background-image: url("./any.png");
+.name-filter:focus-visible,
+.icon-toggle:focus-visible {
+    outline: 2px solid cornflowerblue;
+    outline-offset: 2px;
 }
 
 .fav {
     cursor: pointer;
     color: grey;
+}
+.icon-toggle {
+    border: 0;
+    padding: 0;
+    background: transparent;
+    line-height: 1;
 }
 .fav.selected {
     color: yellow
@@ -445,6 +290,10 @@ table.dataTable tbody td {
 
 .dt-left {
     text-align: left !important;
+}
+
+div.dt-container table.dataTable thead > tr > th div.dt-column-header {
+    flex-direction: row;
 }
 
 .dt-container .row > * {
