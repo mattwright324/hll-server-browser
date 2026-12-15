@@ -2,6 +2,7 @@ import {nameFilterPresets, parseFilterParams, serializeFilterParams, serverMatch
 import {LATEST_GS_VERSION, LATEST_VERSION} from "gamestate";
 import {debugEnabled, renderDebugRows} from "debug";
 import * as util from "util";
+import * as gsp from "gsp";
 
 /**
  * Wait for the DOM to be ready.
@@ -50,6 +51,7 @@ let servers = [];
 let serverByQuery = new Map();
 let serverByRowQuery = new Map();
 let selectedNameFilter = "all";
+let selectedInfoQuery = null;
 
 export function set_servers(nextServers) {
     servers = nextServers;
@@ -105,6 +107,84 @@ export function set_servers(nextServers) {
     controls.winPlayerServerTable.rows.add(nonSteamRows).draw(false);
     controls.failedPlayerServerTable.clear();
     controls.failedPlayerServerTable.rows.add(failedRows).draw(false);
+    refreshSelectedInfo();
+}
+
+const statusDescriptions = {
+    O: "Offline",
+    E: "Empty (0 pop)",
+    P: "People (empty)",
+    S: "Seeding (3-50)",
+    L: "Live (40-91, no queue)",
+    F: "Full (92-100, likely queue)",
+};
+
+function renderServerInfo(server) {
+    const infoModal = document.getElementById("infoModal");
+    if (!infoModal || !controls.playerTable) return;
+
+    infoModal.querySelector(".modal-title").textContent = server.data.name || "Unnamed server";
+    const query = String(server.data.query ?? "");
+    const ip = query.substring(0, query.lastIndexOf(":")) || query;
+    const details = [
+        `<li><span class="property">Server IP: </span><span class="value">${escapeHtml(ip)}</span><ul><li><a target="_blank" rel="noopener" href="https://api.steampowered.com/ISteamApps/GetServersAtAddress/v1/?addr=${encodeURIComponent(ip)}">Search for other servers on the same box (SteamAPI)</a></li><li><a target="_blank" rel="noopener" href="https://www.battlemetrics.com/servers/search?q=%22${encodeURIComponent(ip)}%22&sort=score&status=online">Search for other servers on the same box (BattleMetrics)</a></li></ul></li>`,
+        `<li><span class="property">Query Port: </span><span class="value">${escapeHtml(query)}</span></li>`,
+        `<li><span class="property">Most Likely GSP: </span><span class="value">${escapeHtml(gsp.findMostLikely(server))}</span></li>`,
+        `<li><span class="property">Status(es): </span><span class="value">${escapeHtml(String(server.status || "").split("").map(status => statusDescriptions[status] || status).join(", ") || "Unknown")}</span></li>`,
+    ];
+
+    if (!server.is_offline) {
+        const decoded = server.gs_decoded;
+        const queue = decoded
+            ? `<ul><li>(${escapeHtml(decoded.currentVip ?? "?")}/${escapeHtml(decoded.maxVip ?? "?")}) VIP slots, (${escapeHtml(decoded.currentQueue ?? "?")} / ${escapeHtml(decoded.maxQueue ?? "?")}) in QUEUE</li></ul>`
+            : "";
+        details.push(`<li><span class="property">Player Count: </span><span class="value">${escapeHtml(server.players)} / ${escapeHtml(server.data.maxPlayers ?? "?")}</span>${queue}</li>`);
+
+        const platformCounts = util.countPlayerPlatforms(server.data.player_list, {isOnline: true});
+        if (platformCounts) details.push(`<li><span class="property">Platform Count: </span><span class="value"><i class="bi bi-steam mr-4"></i> ${platformCounts.steam} : <i class="bi bi-controller mr-4"></i> ${platformCounts.nonSteam}</span></li>`);
+
+        const mapDisplay = server.map_display
+            ? `${server.map_display} — ${server.data.map ?? ""}`
+            : server.data.map ?? "?";
+        details.push(`<li><span class="property">Current Map: </span><span class="value${server.is_unknown_map ? " unknown_map" : ""}">${escapeHtml(mapDisplay)}</span></li>`);
+    }
+
+    const rules = Array.isArray(server.data.rules) ? server.data.rules : [];
+    if (rules.length) details.push(`<li><span class="property">Game Rules: </span><ul>${rules.map(rule => `<li><small>${escapeHtml(rule?.name)}: ${escapeHtml(rule?.value)}</small></li>`).join("")}</ul></li>`);
+    document.getElementById("additional-info").innerHTML = `<small><ul>${details.join("")}</ul></small>`;
+
+    const playerList = Array.isArray(server.data.player_list) ? server.data.player_list : null;
+    const playerRows = playerList ? playerList.filter(player => player && typeof player === "object").map(player => {
+        const duration = Number(player.duration) || 0;
+        let name;
+        if (!player.name) {
+            const isNonSteam = Number(player.duration) > 180;
+            name = `<small class="text-muted"><i class="bi ${isNonSteam ? "bi-controller" : "bi-steam"} mr-4"></i>Unnamed ${isNonSteam ? "Non-Steam" : "Steam"} Player</small>`;
+        } else {
+            const safeName = escapeHtml(player.name);
+            name = `<i class="bi bi-steam mr-4"></i><span style="margin-right:8px">${safeName}</span> <a class="steam-name-search" href="https://steamcommunity.com/search/users/#text=%22${encodeURIComponent(player.name)}%22" target="_blank" rel="noopener" aria-label="Search Steam for ${safeName}"><i class="bi bi-search"></i></a>`;
+        }
+        return [name, {display: util.formatDuration(moment.duration(duration, "seconds")), num: duration}];
+    }) : [];
+    controls.playerTable.clear();
+    controls.playerTable.rows.add(playerRows).draw(false);
+    controls.playerTable.columns.adjust().draw(false);
+}
+
+function refreshSelectedInfo() {
+    if (!selectedInfoQuery) return;
+    const infoModal = document.getElementById("infoModal");
+    if (!infoModal?.classList.contains("show")) return;
+    const server = serverByQuery.get(selectedInfoQuery);
+    if (server) {
+        renderServerInfo(server);
+        return;
+    }
+
+    infoModal.querySelector(".modal-title").textContent = "Server unavailable";
+    document.getElementById("additional-info").textContent = "";
+    controls.playerTable.clear().draw(false);
+    controls.playerTable.columns.adjust().draw(false);
 }
 
 function escapeHtml(value) {
@@ -567,36 +647,14 @@ const dom_load = async () => {
         if (!server) return;
 
         const infoModal = document.getElementById("infoModal");
-        infoModal.querySelector(".modal-title").textContent = server.data.name || "Unnamed server";
-        const query = String(server.data.query || "");
-        const ip = query.substring(0, query.lastIndexOf(":")) || query;
-        const decoded = server.gs_decoded;
-        const playerList = Array.isArray(server.data.player_list) ? server.data.player_list : [];
-        const listedPlayers = playerList.slice(0, server.players).filter(Boolean);
-        const steamCount = listedPlayers.filter(player => player.name || Number(player.duration) <= 180).length;
-        const nonSteamCount = listedPlayers.filter(player => !player.name && Number(player.duration) > 180).length;
-        const unknownPlatformCount = Math.max(0, server.players - steamCount - nonSteamCount);
-        const details = [
-            `<li><span class="property">Server IP: </span><span class="value">${escapeHtml(ip)}</span><ul><li><a target="_blank" rel="noopener" href="https://api.steampowered.com/ISteamApps/GetServersAtAddress/v1/?addr=${encodeURIComponent(ip)}">Search Steam for servers on this host</a></li><li><a target="_blank" rel="noopener" href="https://www.battlemetrics.com/servers/search?q=%22${encodeURIComponent(ip)}%22&sort=score&status=online">Search BattleMetrics for this host</a></li></ul></li>`,
-            `<li><span class="property">Query: </span><span class="value">${escapeHtml(query)}</span></li>`,
-            `<li><span class="property">Status: </span><span class="value">${escapeHtml(server.status)}</span></li>`,
-            `<li><span class="property">Players: </span><span class="value">${server.players} / ${escapeHtml(server.data.maxPlayers ?? "?")}</span></li>`,
-            `<li><span class="property">Map: </span><span class="value${server.is_unknown_map ? " unknown_map" : ""}">${escapeHtml(server.map_display)} — ${escapeHtml(server.data.map || "")}</span></li>`,
-        ];
-        if (decoded) {
-            details.push(`<li><span class="property">VIP / Queue: </span><span class="value">${escapeHtml(decoded.currentVip ?? "?")}/${escapeHtml(decoded.maxVip ?? "?")} / ${escapeHtml(decoded.currentQueue ?? "?")}/${escapeHtml(decoded.maxQueue ?? "?")}</span></li>`);
-        }
-        if (server.players > 0) details.push(`<li><span class="property">Listed platforms: </span><span class="value">Steam ${steamCount}, non-Steam ${nonSteamCount}, unknown ${unknownPlatformCount}</span></li>`);
-        const rules = Array.isArray(server.data.rules) ? server.data.rules : [];
-        if (rules.length) details.push(`<li><span class="property">Game rules:</span><ul>${rules.map(rule => `<li><small>${escapeHtml(rule?.name)}: ${escapeHtml(rule?.value)}</small></li>`).join("")}</ul></li>`);
-        document.getElementById("additional-info").innerHTML = `<small><ul>${details.join("")}</ul></small>`;
-
-        controls.playerTable.clear();
-        controls.playerTable.rows.add(playerList.map(player => {
-            const name = player?.name ? `<i class="bi bi-steam mr-4"></i><span>${escapeHtml(player.name)}</span> <a class="steam-name-search" href="https://steamcommunity.com/search/users/#text=%22${encodeURIComponent(player.name)}%22" target="_blank" rel="noopener" aria-label="Search Steam for ${escapeHtml(player.name)}"><i class="bi bi-search"></i></a>` : `<small class="text-muted"><i class="bi ${Number(player?.duration) > 180 ? "bi-controller" : "bi-steam"} mr-4"></i>Unnamed ${Number(player?.duration) > 180 ? "Non-Steam" : "Steam"} Player</small>`;
-            return [name, {display: util.formatDuration(moment.duration(Number(player?.duration) || 0, "seconds")), num: Number(player?.duration) || 0}];
-        })).draw(false);
+        selectedInfoQuery = server.data.query;
+        renderServerInfo(server);
         bootstrap.Modal.getOrCreateInstance(infoModal).show();
+    });
+
+    const infoModal = document.getElementById("infoModal");
+    infoModal.addEventListener("hidden.bs.modal", () => {
+        selectedInfoQuery = null;
     });
 
     const playerSearch = new URLSearchParams(location.search).get("playerSearch");

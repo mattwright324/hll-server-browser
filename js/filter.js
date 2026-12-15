@@ -1,29 +1,29 @@
 const commonIgnore = "event, training, test, team17, dev team, devqa, hll playtest";
-const commonIgnoreOfficial = `${commonIgnore}, hll official`;
-const euOnly = "(eu, [eu, eu], euro, eu/, /eu, /en, eng/, en/, english, exd, ww, [taw, wth";
-const frOnly = "fr o, fr -, [fr, fr/, /fr, serveur fr, hllfrance";
+const euOnly = "$word:eu$, [eu, eu], euro, eu/, /eu, /en, eng/, en/, english, exd, $word:ww$, [taw, wth";
+const frOnly = "$word:fr$, fr o, fr -, [fr, fr/, /fr, serveur fr, hllfrance";
 const cnOnly = "cn, kook, violet, qq, $regex_cn$";
 const gerOnly = "german, ger mic, .de, de/, [ger, ger/, /ger, ger), deut, ger+, ♦ GER, aut, ★ GER, [ GER, GER -";
-const spaOnly = "spa o, esp, hisp, .es, south a, latam, brazil";
+const spaOnly = "spa o, $word:esp$, hisp, .es, south a, latam";
 const rusOnly = "[rus, only ru, russia, /ru, ru/, pkka";
-const ausOnly = ".au, /aus, /aus, bigd, aust, auss, kiwi, koala, sea region";
+const ausOnly = "$word:au$, .au, /aus, bigd, aust, auss, kiwi, koala, sea region, oceania";
 const nlOnly = "[nl, dutch, dll, nl/, /nl";
-const otherOnly = "brasil, ita, danish, norway, scandin, [pl, tr]";
+const otherOnly = "brasil, brazil, portuguese, português, ita, danish, danmark, .dk, $word:dk$, norway, scandin, polish, polski, [pl, $word:pl$, tr";
+const asiaOnly = "$word:asia$, asia region";
 
 export const nameFilterPresets = {
     all: {checkIgnore: true, ignore: "", checkOnly: true, only: ""},
-    en: {checkIgnore: true, ignore: `${commonIgnoreOfficial}, ${frOnly}, ${cnOnly}, ${gerOnly}, ${spaOnly}, ${rusOnly}, ${otherOnly}`, checkOnly: true, only: ""},
-    "en-us": {checkIgnore: true, ignore: `${commonIgnoreOfficial}, ${euOnly}, ${frOnly}, ${cnOnly}, ${gerOnly}, ${spaOnly}, ${rusOnly}, ${ausOnly}, ${nlOnly}, ${otherOnly}`, checkOnly: true, only: ""},
-    "en-eu": {checkIgnore: true, ignore: commonIgnoreOfficial, checkOnly: true, only: euOnly},
-    fr: {checkIgnore: true, ignore: commonIgnoreOfficial, checkOnly: true, only: frOnly},
-    cn: {checkIgnore: true, ignore: `${commonIgnoreOfficial}, ${frOnly}, ${gerOnly}`, checkOnly: true, only: cnOnly},
-    ger: {checkIgnore: true, ignore: commonIgnoreOfficial, checkOnly: true, only: gerOnly},
+    en: {checkIgnore: true, ignore: `${commonIgnore}, ${frOnly}, ${cnOnly}, ${gerOnly}, ${spaOnly}, ${rusOnly}, ${otherOnly}`, checkOnly: true, only: ""},
+    "en-us": {checkIgnore: true, ignore: `${commonIgnore}, ${euOnly}, ${frOnly}, ${cnOnly}, ${gerOnly}, ${spaOnly}, ${rusOnly}, ${ausOnly}, ${nlOnly}, ${otherOnly}, ${asiaOnly}`, checkOnly: true, only: ""},
+    "en-eu": {checkIgnore: true, ignore: commonIgnore, checkOnly: true, only: euOnly},
+    fr: {checkIgnore: true, ignore: commonIgnore, checkOnly: true, only: frOnly},
+    cn: {checkIgnore: true, ignore: `${commonIgnore}, ${frOnly}, ${gerOnly}`, checkOnly: true, only: cnOnly},
+    ger: {checkIgnore: true, ignore: commonIgnore, checkOnly: true, only: gerOnly},
     spa: {checkIgnore: true, ignore: commonIgnore, checkOnly: true, only: spaOnly},
     rus: {checkIgnore: true, ignore: commonIgnore, checkOnly: true, only: rusOnly},
     aus: {checkIgnore: true, ignore: `${commonIgnore}, ${gerOnly}`, checkOnly: true, only: ausOnly},
-    nl: {checkIgnore: true, ignore: `${commonIgnoreOfficial}, ${gerOnly}`, checkOnly: true, only: nlOnly},
+    nl: {checkIgnore: true, ignore: `${commonIgnore}, ${gerOnly}`, checkOnly: true, only: nlOnly},
     official: {checkIgnore: true, ignore: commonIgnore, checkOnly: true, only: "$hll_official$"},
-    other: {checkIgnore: true, ignore: commonIgnoreOfficial, checkOnly: true, only: otherOnly},
+    other: {checkIgnore: true, ignore: commonIgnore, checkOnly: true, only: otherOnly},
     custom: {},
 };
 
@@ -78,6 +78,11 @@ function termMatches(term, text, server, latestVersion) {
     if (term === "$wrong_version$") {
         return Number(server.data?.gameId) !== 686810 ||
             !server.gs_decoded || server.gs_decoded.version !== latestVersion;
+    }
+    const wordToken = term.match(/^\$word:([^$]+)\$$/);
+    if (wordToken) {
+        const escaped = wordToken[1].replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+        return new RegExp(`(^|[^a-z0-9])${escaped}(?=$|[^a-z0-9])`).test(text);
     }
     return text.includes(term);
 }

@@ -2,6 +2,18 @@ export function percent(x, total) {
     return Number(Number(x / total).toFixed(4) * 100).toFixed(2)
 }
 
+export function countPlayerPlatforms(playerList, {isOnline = true} = {}) {
+    if (!isOnline || !Array.isArray(playerList)) return null;
+
+    const counts = {steam: 0, nonSteam: 0};
+    for (const player of playerList) {
+        if (!player || typeof player !== "object") continue;
+        if (!player.name && Number(player.duration) > 180) counts.nonSteam += 1;
+        else counts.steam += 1;
+    }
+    return counts;
+}
+
 export function sortArrayOfObjects(items, getter) {
     const copy = JSON.parse(JSON.stringify(items));
 

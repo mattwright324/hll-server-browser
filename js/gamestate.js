@@ -51,7 +51,7 @@ const versions = [
     {display: "v20.0.3", gs_version: 4133762762, changelist: 1152606},
     // 2026.09.23 https://store.steampowered.com/news/app/686810/view/710035156415546237
     {display: "v21", gs_version: 3037484090, changelist: 1183087},
-    // 2026.12.14 https://store.steampowered.com/news/app/686810/view/710035156415546237
+    // 2026.12.14 https://store.steampowered.com/news/app/686810/view/686398872497423584
     {display: "v22", gs_version: 3427757208, changelist: 1210568},
 ]
 
@@ -100,6 +100,7 @@ export const determine = {
         17: "Elsenborn",
         18: "Tobruk",
         19: "Smolensk",
+        20: "Juno Beach",
         22: "Juno Beach",
         23: "Lake Balaton",
     },
