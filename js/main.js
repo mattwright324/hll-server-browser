@@ -1,5 +1,4 @@
-import {controls, dom_ready, elements} from "dom";
-import * as dom from "dom";
+import {dom_ready, set_servers} from "dom";
 import {StatsCounter} from "stats";
 import * as util from "util";
 import {Server} from "server";
@@ -7,55 +6,53 @@ import {Server} from "server";
 (async function () {
     'use strict';
 
-    const socket = io('https://hllsb-socket.apps.mattw.io/');
-    // const socket = io('localhost:3000');
-
-    window.data = {
-        message: {},
-        servers: [],
-        serverMap: {},
-    }
-
     try {
         await dom_ready();
-        dom.enable_bs_tooltips();
     } catch (e) {
         console.error("Failed to initialize:", e)
+        return;
     }
 
+    const socket = io('https://hllsb-socket.apps.mattw.io/');
+    // const socket = io('localhost:3000');
     const stats = new StatsCounter();
     let lastUpdatedTime = 0;
 
     socket.on('list-update', message => {
         console.log("Socket [list-update]", message)
-
-        const serversCopy = JSON.parse(JSON.stringify(message.servers));
-        try {
-            message.servers = util.sortArrayOfObjects(message.servers, [(item) => item.name])
-        } catch (e) {
-            message.servers = serversCopy;
+        if (!message || !Array.isArray(message.servers)) {
+            console.error("Ignoring invalid list-update: servers must be an array");
+            return;
         }
-        const newData = {message: message, servers: [], serverMap: {}};
+
+        const sortedRecords = util.sortArrayOfObjects(message.servers, [item => String(item?.name || "")]);
+        const failures = Array.isArray(message.failures) ? message.failures : [];
+        const unknownMaps = new Set(message.unknown_maps && typeof message.unknown_maps === "object" &&
+            !Array.isArray(message.unknown_maps) ? Object.keys(message.unknown_maps) : []);
+        const nextServers = [];
 
         stats.reset();
-        const rows = []
-        for (const data of [...message.servers, ...message.failures]) {
-            const server = new Server(data);
-            newData.servers.push(server);
-            newData.serverMap[server.data.query] = server;
-            rows.push(server.row_data);
-
-            stats.count(server);
+        for (const record of [...sortedRecords, ...failures]) {
+            if (!record || typeof record !== "object" || Array.isArray(record) ||
+                typeof record.query !== "string" || !record.query.trim()) {
+                console.warn("Skipping malformed server record", record);
+                continue;
+            }
+            try {
+                const server = new Server(record, unknownMaps);
+                nextServers.push(server);
+                try {
+                    stats.count(server);
+                } catch (error) {
+                    console.warn(`Could not count statistics for ${record.query}`, error);
+                }
+            } catch (error) {
+                console.warn(`Skipping malformed server ${record.query}`, error);
+            }
         }
-        window.data = newData;
 
         document.getElementById("player-stats").innerHTML = stats.to_html();
-
-        controls.serverTable.clear()
-        controls.serverTable.rows.add(rows).draw(false);
-        controls.serverTable.columns.adjust().draw(false);
-
-        console.log("Data", newData)
+        set_servers(nextServers);
         lastUpdatedTime = message.time;
     })
 
@@ -66,5 +63,5 @@ import {Server} from "server";
             const time = util.formatDuration(duration)
             $(".last-updated").text(time + " ago")
         }
-    }, 100);
+    }, 1000);
 }());

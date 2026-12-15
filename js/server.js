@@ -1,6 +1,19 @@
 import * as util from "util";
 import * as gamestate from "gamestate";
-import * as gsp from "gsp";
+
+const escapeHtml = value => String(value ?? "").replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;").replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;").replaceAll("'", "&#39;");
+
+function storedQueries(key) {
+    try {
+        const value = typeof localStorage === "undefined" ? null : localStorage.getItem(key);
+        const parsed = value ? JSON.parse(value) : [];
+        return Array.isArray(parsed) ? parsed : [];
+    } catch (e) {
+        return [];
+    }
+}
 
 export class Server {
     /**
@@ -51,24 +64,30 @@ export class Server {
      *     }
      * }
      * @param {Object} data
+     * @param {Set<string>} unknownMaps
      */
-    constructor(data) {
+    constructor(data, unknownMaps = new Set()) {
+        if (!data || typeof data !== "object" || Array.isArray(data)) {
+            throw new TypeError("Server data must be an object");
+        }
         this.#data = data;
         this.#gs_decoded = this.#data?.gamestate?.decoded;
+        this.#is_unknown_map = unknownMaps.has(data.map);
 
-        this.#connect_url = `steam://connect/${this.#data.query}?appid=${this.#data.gameId}`;
+        const query = encodeURIComponent(String(this.#data.query ?? "")).replaceAll("%3A", ":");
+        this.#connect_url = `steam://connect/${query}?appid=${encodeURIComponent(this.#data.gameId ?? "686810")}`;
 
-        this.#is_offline = this.#data.hasOwnProperty("last_success");
+        this.#is_offline = Object.hasOwn(this.#data, "last_success");
         this.#is_password_protected = this.#data.visibility === 1;
-        this.#is_official = this.#gs_decoded?.isOfficial || this.data?.name?.startsWith("HLL Official");
-        this.#is_dev = this.data?.gameId !== 686810 ||
-            (this.#is_official && !this.data?.name?.startsWith("HLL Official")) ||
-            this.#data?.name?.includes("DevQA") ||
-            this.#data?.name.includes("HLL Dev Team") ||
-            this.#data?.name.includes("QA Testing") ||
-            this.#data?.name.includes("Playtest");
+        const name = String(this.#data.name ?? "");
+        this.#is_official = Boolean(this.#gs_decoded?.isOfficial || name.startsWith("HLL Official"));
+        this.#is_dev = Number(this.data?.gameId) !== 686810 ||
+            (this.#is_official && !name.startsWith("HLL Official")) ||
+            name.includes("DevQA") || name.includes("HLL Dev Team") ||
+            name.includes("QA Testing") || name.includes("Playtest");
 
-        this.#players = this.#data?.players || this.#gs_decoded?.players || this.#data?.player_list?.length || 0;
+        const players = this.#data?.players ?? this.#gs_decoded?.players ?? this.#data?.player_list?.length ?? 0;
+        this.#players = Number.isFinite(Number(players)) ? Math.max(0, Math.trunc(Number(players))) : 0;
 
         let status = "";
         if (this.#players <= 0) status += "E"; // Empty
@@ -76,7 +95,7 @@ export class Server {
         if (this.#players >= 3 && this.#players <= 50) status += "S"; // Seeding
         if (this.#players >= 40 && this.#players <= 91) status += "L"; // Live/populated
         if (this.#players > 91) status += "F"; // Full
-        if (this.#data.hasOwnProperty("last_success")) status = "O"; // Offline
+        if (this.#is_offline) status = "O"; // Offline
         this.#status = status;
 
         let status_sort = -1;
@@ -88,11 +107,12 @@ export class Server {
         if (this.#status.includes("O")) status_sort = 0;
         this.#status_sort = status_sort;
 
-        this.#map_display = gamestate.determine.mapDisplayName(this.#data);
+        this.#map_display = String(gamestate.determine.mapDisplayName(this) || this.#data.map || "Unknown map");
 
         try {
-            const rules = data?.rules || [];
+            const rules = Array.isArray(data?.rules) ? data.rules : [];
             this.#rules = rules.reduce((a, v) => {
+                if (!v || typeof v.name !== "string") return a;
                 const value = isNaN(v["value"]) ? v["value"] : parseFloat(v["value"]);
                 return ({ ...a, [v["name"]]: value})
             }, {})
@@ -119,6 +139,7 @@ export class Server {
     #is_password_protected;
     #is_official;
     #is_dev;
+    #is_unknown_map;
 
     get data() {
         return this.#data;
@@ -134,6 +155,23 @@ export class Server {
 
     get row_data() {
         return this.#row_data;
+    }
+
+    refresh_row_data() {
+        this.#row_data = this.#build_row_data();
+        return this.#row_data;
+    }
+
+    get connect_url() {
+        return this.#connect_url;
+    }
+
+    get map_display() {
+        return this.#map_display;
+    }
+
+    get is_unknown_map() {
+        return this.#is_unknown_map;
     }
 
     get players() {
@@ -161,19 +199,11 @@ export class Server {
     }
 
     get is_favorite() {
-        let favorites = []
-        if (localStorage && localStorage.getItem("favorites")) {
-            favorites = JSON.parse(localStorage.favorites);
-        }
-        return favorites.includes(this.#data.query);
+        return storedQueries("favorites").includes(this.#data.query);
     }
 
     get is_vip() {
-        let server_vip = []
-        if (localStorage && localStorage.getItem("server_vip")) {
-            server_vip = JSON.parse(localStorage.server_vip);
-        }
-        return server_vip.includes(this.#data.query);
+        return storedQueries("server_vip").includes(this.#data.query);
     }
 
     #map_image() {
@@ -181,31 +211,33 @@ export class Server {
 
         if (this.#is_offline) return "offline.jpg";
 
-        if (name.includes("Foy")) return "foy.webp";
-        else if (name.includes("du Mont")) return "stmariedumont.webp";
-        else if (name.includes("Hurtgen")) return "hurtgenforest.webp";
-        else if (name.includes("Utah")) return "utahbeach.webp";
-        else if (name.includes("Omaha")) return "omahabeach.webp";
-        else if (name.includes("Eglise")) return "stmereeglise.webp";
-        else if (name.includes("Purple")) return "purpleheartlane.webp";
-        else if (name.includes("Hill 400")) return "hill400.webp";
-        else if (name.includes("Carentan")) return "carentan.webp";
-        else if (name.includes("Kursk")) return "kursk.webp";
-        else if (name.includes("Stalin")) return "stalingrad.webp";
-        else if (name.includes("Remagen")) return "remagen.webp";
-        else if (name.includes("Kharkov")) return "kharkov.webp";
-        else if (name.includes("Alamein")) return "elalamein.webp";
-        else if (name.includes("Driel")) return "driel.webp";
-        else if (name.includes("Mortain")) return "mortain.webp";
-        else if (name.includes("Elsenborn")) return "elsenborn.webp";
-        else if (name.includes("Tobruk")) return "tobruk.webp";
-        else if (name.includes("Smolensk")) return "smolensk.webp";
+        if (name.includes("Foy")) return "Foy_Day_BG.webp";
+        else if (name.includes("du Mont")) return "SMDM_Day_BG.webp";
+        else if (name.includes("Hurtgen")) return "Hurtgen_Forest_Day_BG.webp";
+        else if (name.includes("Utah")) return "Utah_Day_BG.webp";
+        else if (name.includes("Omaha")) return "Omaha_Day_BG.webp";
+        else if (name.includes("Eglise")) return "SME_Day_BG.webp";
+        else if (name.includes("Purple")) return "PHL_Day_BG.webp";
+        else if (name.includes("Hill 400")) return "Hill400_Day_BG.webp";
+        else if (name.includes("Carentan")) return "Carentan_Day_BG.webp";
+        else if (name.includes("Kursk")) return "Kursk_Day_BG.webp";
+        else if (name.includes("Stalin")) return "STA_V2_Day_BG.webp";
+        else if (name.includes("Remagen")) return "Remagen_Day_BG.webp";
+        else if (name.includes("Kharkov")) return "Kharkov_Day_BG.webp";
+        else if (name.includes("Alamein")) return "El_Alamein_Day_BG.webp";
+        else if (name.includes("Driel")) return "Driel_Day_BG.webp";
+        else if (name.includes("Mortain")) return "Mortain_Day_BG.webp";
+        else if (name.includes("Elsenborn")) return "EBR_Day_BG.webp";
+        else if (name.includes("Tobruk")) return "TOB_Day_BG.webp";
+        else if (name.includes("Smolensk")) return "SMOL_Day_BG.webp";
+        else if (name.includes("Juno")) return "JUNO_Day_BG.webp";
+        else if (name.includes("Balaton")) return "BAL_Day_BG.webp";
 
         return "unknown.jpg";
     }
 
     crossplay_is(enabled) {
-        if (this.#data.hasOwnProperty("rules")) {
+        if (Array.isArray(this.#data.rules)) {
             const stringify = JSON.stringify(this.#data.rules);
             if (enabled === "true" && stringify.includes("crossplayenabled") ||
                 enabled === "false" && stringify.includes("crossplaydisabled")) {
@@ -215,7 +247,7 @@ export class Server {
             // New crossplay status
             for (let i = 0; i < this.#data.rules.length; i++) {
                 const rule = this.#data.rules[i];
-                if (rule.name.toLowerCase() === "crossplay_b" && rule.value === enabled) {
+                if (rule?.name?.toLowerCase() === "crossplay_b" && String(rule.value).toLowerCase() === enabled) {
                     return true;
                 }
             }
@@ -224,6 +256,7 @@ export class Server {
     }
 
     #build_row_data() {
+        const playerList = Array.isArray(this.#data.player_list) ? this.#data.player_list : [];
         const statusDesc = {
             O: "Offline",
             E: "Empty (0 pop)",
@@ -242,21 +275,19 @@ export class Server {
         let tooltipPlayers = ""
         if (this.#players === 0) {
             tooltipPlayers = "Empty"
-        } else if (this.#players > 0 && (this.#data.player_list || []).length === 0) {
+        } else if (this.#players > 0 && playerList.length === 0) {
             tooltipPlayers = "Failed players query"
-        } else if (this.#players > 0 && (this.#data.player_list || []).length > 0) {
-            tooltipPlayers = this.#data.player_list.slice(0, 7).map(x => x?.name || "").join(", ");
+        } else if (this.#players > 0 && playerList.length > 0) {
+            tooltipPlayers = playerList.slice(0, 7).map(x => x?.name || "").join(", ");
 
-            if (this.#data.player_list.length > 7) {
-                tooltipPlayers += `... and ${this.#data.player_list.length - 7} more`
+            if (playerList.length > 7) {
+                tooltipPlayers += `... and ${playerList.length - 7} more`
             }
         }
-        tooltipPlayers = tooltipPlayers.replaceAll('"', '&quot;')
-            .replaceAll('[', '')
-            .replaceAll(']', '');
+        tooltipPlayers = escapeHtml(tooltipPlayers.replaceAll('[', '').replaceAll(']', ''));
 
         let offline_time = ""
-        if (this.#data.hasOwnProperty("last_success")) {
+        if (this.#is_offline) {
             const changeTime = moment(this.#data.last_success);
             const duration = moment.duration(moment().diff(changeTime))
 
@@ -267,7 +298,7 @@ export class Server {
         }
 
         let runtime = ""
-        if (this.#data.hasOwnProperty("map_change")) {
+        if (Object.hasOwn(this.#data, "map_change")) {
             const changeTime = moment(this.#data.map_change);
             const duration = moment.duration(moment().diff(changeTime))
             const warfareEndTime = moment(this.#data.map_change).add(1.5, 'hour')
@@ -300,7 +331,7 @@ export class Server {
         }
 
         let crossplay = ""
-        if (this.#data.hasOwnProperty("rules")) {
+        if (Array.isArray(this.#data.rules)) {
             let tooltipText;
             let text;
             if (this.crossplay_is("true")) {
@@ -320,7 +351,7 @@ export class Server {
         const version = this?.#gs_decoded?.version;
         let wrongVersion = ""
         if (version && gamestate.LATEST_GS_VERSION !== version) {
-            let text = `<span class="wrong-version"><i class="bi bi-exclamation-diamond"></i> ${gamestate.getVersionDisplay(this) || version}</span>`
+            let text = `<span class="wrong-version"><i class="bi bi-exclamation-diamond"></i> ${escapeHtml(gamestate.getVersionDisplay(this) || version)}</span>`
             let tooltipText = `Server version does not match latest. This server is not joinable.`
             wrongVersion = `<span data-bs-html="true" data-bs-toggle="tooltip" data-bs-title="${tooltipText || " "}">${text}</span>`
         }
@@ -340,13 +371,13 @@ export class Server {
         }
 
         let wrongGameId = ""
-        if (this.#data.gameId !== 686810) {
-            let text = `<span class="wrong-gameid"><i class="bi bi-exclamation-diamond"></i> ${this.#data.gameId || "???"}</span>`
+        if (Number(this.#data.gameId) !== 686810) {
+            let text = `<span class="wrong-gameid"><i class="bi bi-exclamation-diamond"></i> ${escapeHtml(this.#data.gameId || "???")}</span>`
             let tooltipText = `Server is not for the base game (686810).`
             wrongGameId = `<span data-bs-html="true" data-bs-toggle="tooltip" data-bs-title="${tooltipText || " "}">${text}</span>`
         }
 
-        const serverDetails = [`<span class="map-name">${this.#map_display}</span>`]
+        const serverDetails = [`<span class="map-name${this.#is_unknown_map ? " unknown_map" : ""}">${escapeHtml(this.#map_display)}</span>`]
         if (offline_time || runtime) {
             serverDetails.push(offline_time || runtime)
         }
@@ -366,10 +397,10 @@ export class Server {
         const serverInfoHtml = `
             <div style="white-space: nowrap; text-overflow: ellipsis; min-width: 100px" class="server-info ${statuses.join(" ")}">
                 <div style="display:inline-block; height: 0px">
-                    <img class="map-icon ${this.#map_display.includes("Night") ? "night" : ""}" src="./maps/${this.#map_image()}">
+                    <img class="map-icon ${this.#map_display.includes("Night") ? "night" : ""}" src="./maps/${this.#map_image()}" alt="">
                 </div>
                 <div style="display:inline-block">
-                    ${this.#data.name}<br>
+                    ${escapeHtml(this.#data.name || "Unnamed server")}<br>
                     <small class="text-muted">
                         ${serverDetails.join("<span class='separator'></span>")}
                     </small>
@@ -377,7 +408,7 @@ export class Server {
              </div>`;
 
         let queueBadge = `<span data-bs-toggle="tooltip" data-bs-title="No gamestate info" data-bs-html="true" class="badge text-bg-dark">?</span>`
-        if (this.#gs_decoded?.hasOwnProperty('currentQueue')) {
+        if (this.#gs_decoded && Object.hasOwn(this.#gs_decoded, "currentQueue")) {
             const currentQueue = this.#gs_decoded.currentQueue;
             let badge = 'text-bg-secondary'
             if (currentQueue <= 2) {
@@ -385,7 +416,7 @@ export class Server {
             }
 
             if (currentQueue || this.#players > 91) {
-                queueBadge = `<sup><span data-bs-toggle="tooltip" data-bs-title="Players in Queue" data-bs-html="true" class="badge ${badge}">${currentQueue}/${this.#gs_decoded.maxQueue}</span></sup>`
+                queueBadge = `<sup><span data-bs-toggle="tooltip" data-bs-title="Players in Queue" data-bs-html="true" class="badge ${badge}">${escapeHtml(currentQueue)}/${escapeHtml(this.#gs_decoded.maxQueue ?? "?")}</span></sup>`
             } else {
                 queueBadge = ""
             }
@@ -393,10 +424,10 @@ export class Server {
 
         return [
             // 0: serverMap key; hidden
-            this.#data.query,
+            escapeHtml(this.#data.query),
             // 1: buttons
-            `<a data-for="${this.#data.query}" class="btn btn-outline-secondary open-info ${statuses.join(" ")}" href="javascript:">Info</a>
-            <a id="connect-${this.#data.query}" class="btn btn-outline-primary ${statuses.join(" ")}" href="${this.#connect_url}">Join</a>`,
+            `<button type="button" data-for="${escapeHtml(this.#data.query)}" class="btn btn-outline-secondary open-info ${statuses.join(" ")}">Info</button>
+            <a class="btn btn-outline-primary ${statuses.join(" ")}" href="${escapeHtml(this.#connect_url)}">Join</a>`,
             // 2: password protected; default hidden
             {
                 "display": this.#data.visibility === 1 ? `<i class="bi bi-key-fill ${statuses.join(" ")}" style="color:rgb(255, 193, 7)"></i>` : "",
@@ -410,19 +441,19 @@ export class Server {
             },
             // 4: players, max players, queue
             {
-                "display": `<span data-bs-toggle="tooltip" data-bs-title="${tooltipPlayers || " "}" data-bs-html="true" class="player-count ${statuses.join(" ")}">${this.#data.players}/${this.#data.maxPlayers}</span> ${queueBadge}`,
-                "num": this.#data.players
+                "display": `<span data-bs-toggle="tooltip" data-bs-title="${tooltipPlayers || " "}" class="player-count ${statuses.join(" ")}">${this.#players}/${escapeHtml(this.#data.maxPlayers ?? "?")}</span> ${queueBadge}`,
+                "num": this.#players
             },
             // 5: server name and map
             serverInfoHtml,
             // 6: "I have vip here" button
             {
-                display: `<i id="fav-${this.#data.query}" class='bi bi-award vip ${this.is_vip ? 'selected' : ''} ${statuses.join(" ")}' data-for='${this.#data.query}' title='I have VIP here'></i>`,
+                display: `<button type="button" class="icon-toggle bi ${this.is_vip ? "bi-award-fill selected" : "bi-award"} vip ${statuses.join(" ")}" data-for="${escapeHtml(this.#data.query)}" title="I have VIP here" aria-label="I have VIP on ${escapeHtml(this.#data.name || "this server")}" aria-pressed="${this.is_vip}"></button>`,
                 num: () =>  this.is_vip ? 1 : 0
             },
             // 7: favorite button
             {
-                display: `<i id="fav-${this.#data.query}" class='bi bi-star fav ${this.is_favorite ? 'selected' : ''} ${statuses.join(" ")}' data-for='${this.#data.query}' title='Favorite'></i>`,
+                display: `<button type="button" class="icon-toggle bi ${this.is_favorite ? "bi-star-fill selected" : "bi-star"} fav ${statuses.join(" ")}" data-for="${escapeHtml(this.#data.query)}" title="Favorite" aria-label="Favorite ${escapeHtml(this.#data.name || "this server")}" aria-pressed="${this.is_favorite}"></button>`,
                 num: () => this.is_favorite ? 1 : 0
             }
         ]

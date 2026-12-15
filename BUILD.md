@@ -6,7 +6,7 @@ Build Documentation
 Get a copy of the repository
 
 ```
-git clone https://github.com/mattwright324/maps-let-loose.git
+git clone https://github.com/mattwright324/hll-server-browser.git
 ```
 
 Install Ruby (and gems jekyll and bundler) following the steps for your operating system

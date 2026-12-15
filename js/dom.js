@@ -1,3 +1,8 @@
+import {nameFilterPresets, parseFilterParams, serializeFilterParams, serverMatchesFilters} from "filter";
+import {LATEST_GS_VERSION, LATEST_VERSION} from "gamestate";
+import {debugEnabled, renderDebugRows} from "debug";
+import * as util from "util";
+
 /**
  * Wait for the DOM to be ready.
  * Alternate to $(document).ready()
@@ -42,6 +47,72 @@ export function enable_bs_tooltips() {
 export const controls = {}
 export const elements = {}
 
+let servers = [];
+let serverByQuery = new Map();
+let serverByRowQuery = new Map();
+let selectedNameFilter = "all";
+
+export function set_servers(nextServers) {
+    servers = nextServers;
+    serverByQuery = new Map(servers.map(server => [server.data.query, server]));
+    serverByRowQuery = new Map(servers.map(server => [escapeHtml(server.data.query), server]));
+    if (!controls.serverTable) return;
+
+    const rows = servers.map(server => server.refresh_row_data());
+    controls.serverTable.clear();
+    controls.serverTable.rows.add(rows).draw(false);
+    controls.serverTable.columns.adjust().draw(false);
+
+    const playerRows = [];
+    const nonSteamRows = [];
+    const failedRows = [];
+    for (const server of servers) {
+        const playerList = Array.isArray(server.data.player_list) ? server.data.player_list : null;
+        let nonSteamCount = 0;
+        if (playerList) {
+            for (const player of playerList.slice(0, server.players)) {
+                if (!player) continue;
+                if (!player.name && Number(player.duration) > 180) nonSteamCount += 1;
+                if (!player.name) continue;
+                const name = escapeHtml(player.name);
+                const search = encodeURIComponent(player.name);
+                playerRows.push([
+                    `<i class="bi bi-steam mr-4"></i><span style="margin-right:8px">${name}</span><a class="steam-name-search" href="https://steamcommunity.com/search/users/#text=%22${search}%22" target="_blank" rel="noopener" aria-label="Search Steam for ${name}"><i class="bi bi-search"></i></a>`,
+                    {display: util.formatDuration(moment.duration(Number(player.duration) || 0, "seconds")), num: Number(player.duration) || 0},
+                    escapeHtml(server.data.name || "Unnamed server"),
+                    `<button type="button" data-for="${escapeHtml(server.data.query)}" class="btn btn-outline-secondary open-info">Info</button> <a class="btn btn-outline-primary" href="${escapeHtml(server.connect_url)}">Join</a>`,
+                ]);
+            }
+            if (nonSteamCount > 0) {
+                nonSteamRows.push([
+                    {display: `${server.players}/${escapeHtml(server.data.maxPlayers ?? "?")}`, num: server.players},
+                    {display: `<i class="bi bi-controller mr-4"></i> ${nonSteamCount}`, num: nonSteamCount},
+                    server.row_data[5],
+                ]);
+            }
+        }
+        const listedPlayers = playerList?.filter(Boolean).length || 0;
+        if (server.players > listedPlayers && !server.is_offline) {
+            failedRows.push([
+                {display: `${server.players}/${escapeHtml(server.data.maxPlayers ?? "?")}`, num: server.players},
+                server.row_data[5],
+            ]);
+        }
+    }
+
+    controls.findPlayerTable.clear();
+    controls.findPlayerTable.rows.add(playerRows).draw(false);
+    controls.winPlayerServerTable.clear();
+    controls.winPlayerServerTable.rows.add(nonSteamRows).draw(false);
+    controls.failedPlayerServerTable.clear();
+    controls.failedPlayerServerTable.rows.add(failedRows).draw(false);
+}
+
+function escapeHtml(value) {
+    return String(value ?? "").replaceAll("&", "&amp;").replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;").replaceAll('"', "&quot;").replaceAll("'", "&#39;");
+}
+
 let readyState;
 let readyPromise;
 
@@ -69,9 +140,10 @@ const dom_load = async () => {
     controls.shareLink = document.getElementById("shareLink");
 
     controls.btnConnectSeeding = document.getElementById("join-seeding");
-    controls.btnConnectLive = document.getElementById("join-populated");
+    controls.btnConnectLive = document.getElementById("join-live");
     controls.checkLatestOnly = document.getElementById("latest-only");
-    controls.checkHidePassword = document.getElementById("hide-passworded");
+    controls.checkHideEmpty = document.getElementById("hide-empty");
+    controls.checkHidePassworded = document.getElementById("hide-passworded");
     controls.checkMax100 = document.getElementById("max-100-only");
     controls.checkIgnoreKeywords = document.getElementById("ignore-keywords");
     controls.ignoreWordsTextbox = document.getElementById("ignoreWords");
@@ -82,6 +154,10 @@ const dom_load = async () => {
     controls.crossplayDisabled = document.getElementById("crossplayDisabled");
     controls.checkMapKeywords = document.getElementById("map-keywords");
     controls.mapWordsTextbox = document.getElementById("mapWords");
+    elements.seedingCount = document.getElementById("seeding-count");
+    elements.liveCount = document.getElementById("live-count");
+    const versionLabel = document.getElementById("ver-text");
+    if (versionLabel) versionLabel.textContent = LATEST_VERSION.display;
 
     controls.serverTable = new DataTable("#server-table", {
         layout: {
@@ -313,85 +389,239 @@ const dom_load = async () => {
         bDeferRender: true,
     })
 
-    controls.btnConnectSeeding = document.getElementById("join-seeding");
-    elements.seedingCount = document.getElementById("seeding-count");
-    controls.btnConnectLive = document.getElementById("join-live");
-    elements.liveCount = document.getElementById("live-count");
+    controls.playerTable = new DataTable("#player-table", {
+        layout: {topStart: "info"},
+        paging: false,
+        columns: [
+            {title: "Name", className: "dt-nowrap", type: "html"},
+            {title: "Duration", type: "num", className: "dt-nowrap", render: {_: "display", sort: "num"}},
+        ],
+        order: [[1, "desc"], [0, "asc"]],
+        pageLength: -1,
+        deferRender: true,
+    });
+    controls.winPlayerServerTable = new DataTable("#winplayer-server-table", {
+        layout: {topStart: "info"},
+        paging: false,
+        columns: [
+            {title: "Players", type: "num", className: "dt-nowrap dt-center", render: {_: "display", sort: "num"}},
+            {title: "Non-Steam Players", type: "num", className: "dt-nowrap dt-center", render: {_: "display", sort: "num"}},
+            {title: "Server", type: "html"},
+        ],
+        order: [[1, "desc"], [2, "asc"]],
+        pageLength: -1,
+        deferRender: true,
+    });
+    controls.failedPlayerServerTable = new DataTable("#failedplayers-server-table", {
+        layout: {topStart: "info"},
+        paging: false,
+        columns: [
+            {title: "Players", type: "num", className: "dt-nowrap dt-center", render: {_: "display", sort: "num"}},
+            {title: "Server", type: "html"},
+        ],
+        order: [[0, "desc"], [1, "asc"]],
+        pageLength: -1,
+        deferRender: true,
+    });
 
-    let seeding = []
-    let live = []
+    const filterSettings = () => ({
+        latestOnly: controls.checkLatestOnly.checked,
+        hideEmpty: controls.checkHideEmpty.checked,
+        hidePassworded: controls.checkHidePassworded.checked,
+        max100: controls.checkMax100.checked,
+        crossplay: controls.crossplayEnabled.checked ? "true" : controls.crossplayDisabled.checked ? "false" : "any",
+        filter: selectedNameFilter,
+        ignoreEnabled: controls.checkIgnoreKeywords.checked,
+        ignoreWords: controls.ignoreWordsTextbox.value,
+        onlyEnabled: controls.checkOnlyKeywords.checked,
+        onlyWords: controls.onlyWordsTextbox.value,
+        mapEnabled: controls.checkMapKeywords.checked,
+        mapWords: controls.mapWordsTextbox.value,
+    });
 
-    controls.serverTable.on("draw.dt", function () {
-        $('.tooltip').remove(); // remove hanging tooltips on table update
+    const updateShareLink = () => {
+        controls.shareLink.value = serializeFilterParams(filterSettings(), `${location.origin}${location.pathname}`);
+    };
 
-        seeding = []
-        live = []
+    const updateQuickJoin = () => {
+        const appliedServers = controls.serverTable.rows({search: "applied"}).data().toArray()
+            .map(row => serverByRowQuery.get(String(row[0])))
+            .filter(server => server && !server.is_offline && Number(server.data.gameId) === 686810 &&
+                (!server.gs_decoded || server.gs_decoded.version === LATEST_GS_VERSION));
+        const seeding = appliedServers.filter(server => server.status.includes("S"));
+        const live = appliedServers.filter(server => server.status.includes("L") ||
+            server.is_vip && server.players >= 40 && server.players <= 99);
 
-        controls.serverTable.rows({"search": "applied"}).every(function () {
-            const rowData = this.data();
-            const server = data.serverMap[rowData[0]];
-            if (server.status.includes("S")) {
-                seeding.push(server)
-            }
-            if (server.status.includes("L") || server.is_vip && server.players <= 99 && server.players >= 40) {
-                live.push(server)
-            }
+        controls.btnConnectSeeding.disabled = seeding.length === 0;
+        controls.btnConnectLive.disabled = live.length === 0;
+        elements.seedingCount.textContent = `${seeding.length} servers`;
+        elements.liveCount.textContent = `${live.length} servers`;
+        controls.btnConnectSeeding._joinCandidates = seeding;
+        controls.btnConnectLive._joinCandidates = live;
+    };
+
+    const applyFilters = (updateShare = true) => {
+        controls.serverTable.column(2).visible(!controls.checkHidePassworded.checked);
+        controls.serverTable.draw();
+        if (updateShare) updateShareLink();
+    };
+
+    const applyNameFilter = key => {
+        const preset = nameFilterPresets[key];
+        if (!preset) return;
+        selectedNameFilter = key;
+        if (key !== "custom") {
+            controls.checkIgnoreKeywords.checked = preset.checkIgnore;
+            controls.ignoreWordsTextbox.value = preset.ignore;
+            controls.checkOnlyKeywords.checked = preset.checkOnly;
+            controls.onlyWordsTextbox.value = preset.only;
+        }
+        document.querySelectorAll(".name-filter").forEach(button => {
+            button.classList.toggle("selected", button.dataset.val === key);
+            button.setAttribute("aria-pressed", String(button.dataset.val === key));
         });
+        applyFilters();
+    };
 
-        if (seeding.length === 0) {
-            controls.btnConnectSeeding.setAttribute("disabled", "disabled")
-        } else {
-            controls.btnConnectSeeding.removeAttribute("disabled")
-        }
-        elements.seedingCount.innerText = seeding.length + " servers";
-
-        if (live.length === 0) {
-            controls.btnConnectLive.setAttribute("disabled", "disabled")
-        } else {
-            controls.btnConnectLive.removeAttribute("disabled")
-        }
-        elements.liveCount.innerText = live.length + " servers";
-
-        // updateShareLink()
-    })
-
-    function addTo(key, server) {
-        let value = []
-        if (localStorage && localStorage.getItem(key)) {
-            value = JSON.parse(localStorage[key]);
-            value.push(server);
-        }
-        localStorage.setItem(key, JSON.stringify(value));
+    const initialSettings = parseFilterParams(location.search);
+    controls.checkLatestOnly.checked = initialSettings.latestOnly;
+    controls.checkHideEmpty.checked = initialSettings.hideEmpty;
+    controls.checkHidePassworded.checked = initialSettings.hidePassworded;
+    controls.checkMax100.checked = initialSettings.max100;
+    controls.crossplayEnabled.checked = initialSettings.crossplay === "true";
+    controls.crossplayDisabled.checked = initialSettings.crossplay === "false";
+    controls.crossplayAny.checked = initialSettings.crossplay === "any";
+    controls.checkIgnoreKeywords.checked = initialSettings.ignoreEnabled;
+    controls.ignoreWordsTextbox.value = initialSettings.ignoreWords;
+    controls.checkOnlyKeywords.checked = initialSettings.onlyEnabled;
+    controls.onlyWordsTextbox.value = initialSettings.onlyWords;
+    controls.checkMapKeywords.checked = initialSettings.mapEnabled;
+    controls.mapWordsTextbox.value = initialSettings.mapWords;
+    selectedNameFilter = initialSettings.filter;
+    if (selectedNameFilter !== "custom") applyNameFilter(selectedNameFilter);
+    else {
+        document.querySelectorAll(".name-filter").forEach(button => {
+            button.classList.toggle("selected", button.dataset.val === selectedNameFilter);
+            button.setAttribute("aria-pressed", String(button.dataset.val === selectedNameFilter));
+        });
     }
 
-    function removeFrom(key, server) {
-        let value = []
-        if (localStorage && localStorage.getItem(key)) {
-            value = JSON.parse(localStorage[key]);
-            value = value.filter(s => s !== server);
-        }
-        localStorage.setItem(key, JSON.stringify(value));
-    }
+    DataTable.ext.search.push((settings, rowData, dataIndex, originalRowData) => {
+        if (settings.nTable?.id !== "server-table") return true;
+        const server = serverByRowQuery.get(String(originalRowData[0]));
+        return server ? serverMatchesFilters(server, filterSettings(), LATEST_GS_VERSION) : false;
+    });
 
-    document.addEventListener("click", function (e) {
-        const target = e.target.closest('i');
-        if (!target) return;
+    controls.serverTable.on("draw.dt", () => {
+        document.querySelectorAll(".tooltip").forEach(tooltip => tooltip.remove());
+        renderDebugRows(controls.serverTable, serverByRowQuery, debugEnabled(location.search));
+        updateQuickJoin();
+    });
 
-        const fav = target.classList.contains("fav");
-        const vip = target.classList.contains("vip");
-        if (fav || vip) {
-            const key = fav ? "favorites" : "server_vip";
-            const server = target.getAttribute("data-for");
-            if (target.classList.contains("selected")) {
-                removeFrom(key, server)
-            } else {
-                addTo(key, server);
+    document.querySelectorAll(".name-filter").forEach(button => {
+        button.addEventListener("click", () => applyNameFilter(button.dataset.val));
+    });
+    [controls.checkLatestOnly, controls.checkHideEmpty, controls.checkHidePassworded, controls.checkMax100,
+        controls.checkMapKeywords,
+        controls.crossplayEnabled, controls.crossplayAny, controls.crossplayDisabled].forEach(control => {
+        control.addEventListener("change", () => applyFilters());
+    });
+    [controls.checkIgnoreKeywords, controls.checkOnlyKeywords].forEach(control => {
+        control.addEventListener("change", () => {
+            selectedNameFilter = "custom";
+            document.querySelectorAll(".name-filter").forEach(button => {
+                button.classList.toggle("selected", button.dataset.val === "custom");
+                button.setAttribute("aria-pressed", String(button.dataset.val === "custom"));
+            });
+            applyFilters();
+        });
+    });
+    [controls.ignoreWordsTextbox, controls.onlyWordsTextbox].forEach(input => {
+        input.addEventListener("input", () => {
+            selectedNameFilter = "custom";
+            document.querySelectorAll(".name-filter").forEach(button => {
+                button.classList.toggle("selected", button.dataset.val === "custom");
+                button.setAttribute("aria-pressed", String(button.dataset.val === "custom"));
+            });
+            applyFilters();
+        });
+    });
+    controls.mapWordsTextbox.addEventListener("input", () => applyFilters());
+
+    document.addEventListener("click", event => {
+        const button = event.target.closest(".fav, .vip");
+        if (button) {
+            const key = button.classList.contains("fav") ? "favorites" : "server_vip";
+            const query = button.dataset.for;
+            let values = [];
+            try {
+                const stored = JSON.parse(localStorage.getItem(key) || "[]");
+                if (Array.isArray(stored)) values = stored;
+            } catch (e) {
+                values = [];
             }
-
-            target.classList.toggle("selected");
-            controls.serverTable.draw();
+            try {
+                if (values.includes(query)) values = values.filter(value => value !== query);
+                else values.push(query);
+                localStorage.setItem(key, JSON.stringify(values));
+            } catch (e) {
+                return;
+            }
+            set_servers(servers);
+            return;
         }
-    })
 
-    console.log("Loaded [controls:", controls, "] [elements:", elements, "]")
+        const infoButton = event.target.closest(".open-info");
+        if (!infoButton) return;
+        const server = serverByQuery.get(infoButton.dataset.for);
+        if (!server) return;
+
+        const infoModal = document.getElementById("infoModal");
+        infoModal.querySelector(".modal-title").textContent = server.data.name || "Unnamed server";
+        infoModal.querySelector(".join-link").href = server.connect_url;
+        const query = String(server.data.query || "");
+        const ip = query.substring(0, query.lastIndexOf(":")) || query;
+        const decoded = server.gs_decoded;
+        const playerList = Array.isArray(server.data.player_list) ? server.data.player_list : [];
+        const listedPlayers = playerList.slice(0, server.players).filter(Boolean);
+        const steamCount = listedPlayers.filter(player => player.name || Number(player.duration) <= 180).length;
+        const nonSteamCount = listedPlayers.filter(player => !player.name && Number(player.duration) > 180).length;
+        const unknownPlatformCount = Math.max(0, server.players - steamCount - nonSteamCount);
+        const details = [
+            `<li><span class="property">Server IP: </span><span class="value">${escapeHtml(ip)}</span><ul><li><a target="_blank" rel="noopener" href="https://api.steampowered.com/ISteamApps/GetServersAtAddress/v1/?addr=${encodeURIComponent(ip)}">Search Steam for servers on this host</a></li><li><a target="_blank" rel="noopener" href="https://www.battlemetrics.com/servers/search?q=%22${encodeURIComponent(ip)}%22&sort=score&status=online">Search BattleMetrics for this host</a></li></ul></li>`,
+            `<li><span class="property">Query: </span><span class="value">${escapeHtml(query)}</span></li>`,
+            `<li><span class="property">Status: </span><span class="value">${escapeHtml(server.status)}</span></li>`,
+            `<li><span class="property">Players: </span><span class="value">${server.players} / ${escapeHtml(server.data.maxPlayers ?? "?")}</span></li>`,
+            `<li><span class="property">Map: </span><span class="value${server.is_unknown_map ? " unknown_map" : ""}">${escapeHtml(server.map_display)} — ${escapeHtml(server.data.map || "")}</span></li>`,
+        ];
+        if (decoded) {
+            details.push(`<li><span class="property">VIP / Queue: </span><span class="value">${escapeHtml(decoded.currentVip ?? "?")}/${escapeHtml(decoded.maxVip ?? "?")} / ${escapeHtml(decoded.currentQueue ?? "?")}/${escapeHtml(decoded.maxQueue ?? "?")}</span></li>`);
+        }
+        if (server.players > 0) details.push(`<li><span class="property">Listed platforms: </span><span class="value">Steam ${steamCount}, non-Steam ${nonSteamCount}, unknown ${unknownPlatformCount}</span></li>`);
+        const rules = Array.isArray(server.data.rules) ? server.data.rules : [];
+        if (rules.length) details.push(`<li><span class="property">Game rules:</span><ul>${rules.map(rule => `<li><small>${escapeHtml(rule?.name)}: ${escapeHtml(rule?.value)}</small></li>`).join("")}</ul></li>`);
+        document.getElementById("additional-info").innerHTML = `<small><ul>${details.join("")}</ul></small>`;
+
+        controls.playerTable.clear();
+        controls.playerTable.rows.add(playerList.map(player => {
+            const name = player?.name ? `<i class="bi bi-steam mr-4"></i><span>${escapeHtml(player.name)}</span> <a class="steam-name-search" href="https://steamcommunity.com/search/users/#text=%22${encodeURIComponent(player.name)}%22" target="_blank" rel="noopener" aria-label="Search Steam for ${escapeHtml(player.name)}"><i class="bi bi-search"></i></a>` : `<small class="text-muted"><i class="bi ${Number(player?.duration) > 180 ? "bi-controller" : "bi-steam"} mr-4"></i>Unnamed ${Number(player?.duration) > 180 ? "Non-Steam" : "Steam"} Player</small>`;
+            return [name, {display: util.formatDuration(moment.duration(Number(player?.duration) || 0, "seconds")), num: Number(player?.duration) || 0}];
+        })).draw(false);
+        bootstrap.Modal.getOrCreateInstance(infoModal).show();
+    });
+
+    const goToRandomServer = event => {
+        const candidates = event.currentTarget._joinCandidates || [];
+        if (!candidates.length) return;
+        const selected = candidates[Math.floor(Math.random() * candidates.length)];
+        location.href = selected.connect_url;
+    };
+    controls.btnConnectSeeding.addEventListener("click", goToRandomServer);
+    controls.btnConnectLive.addEventListener("click", goToRandomServer);
+
+    const playerSearch = new URLSearchParams(location.search).get("playerSearch");
+    if (playerSearch) controls.findPlayerTable.search(playerSearch).draw();
+    applyFilters();
+    readyState = "ready";
+    console.log("Loaded [controls:", controls, "] [elements:", elements, "]");
 }

@@ -2,6 +2,10 @@ import {Server} from "server";
 import * as gamestate from "gamestate";
 import * as gsp from "gsp";
 
+const escapeHtml = value => String(value ?? "").replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;").replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;").replaceAll("'", "&#39;");
+
 export class StatsCounter {
 
     constructor() {
@@ -39,7 +43,7 @@ export class StatsCounter {
             mapCounts: {},
             modeCounts: {},
             versionCounts: {},
-            hostCounts: {},
+            hostCounts: Object.create(null),
         };
     }
 
@@ -62,7 +66,7 @@ export class StatsCounter {
             serverStats.community += 1
         }
 
-        if (server.hasOwnProperty("rules")) {
+        if (Array.isArray(server.data.rules)) {
             if (server.crossplay_is("true")) {
                 serverStats.crossplay.on += 1
             } else if (server.crossplay_is("false")) {
@@ -78,7 +82,7 @@ export class StatsCounter {
 
         const gsMap = server.gs_decoded?.map;
         const mapDecoded = gamestate.determine.mapDecode[gsMap] || "Unknown (dev/old)";
-        if (!this.#data.mapCounts.hasOwnProperty(mapDecoded)) {
+        if (!Object.hasOwn(this.#data.mapCounts, mapDecoded)) {
             this.#data.mapCounts[mapDecoded] = {
                 servers: 1,
                 players: players,
@@ -92,7 +96,7 @@ export class StatsCounter {
 
         const gsMode = server.gs_decoded?.gamemode;
         const modeDecoded = gamestate.determine.modeDecode[gsMode] || "Unknown (dev/new)";
-        if (!this.#data.modeCounts.hasOwnProperty(modeDecoded)) {
+        if (!Object.hasOwn(this.#data.modeCounts, modeDecoded)) {
             this.#data.modeCounts[modeDecoded] = {
                 servers: 1,
                 players: players,
@@ -105,7 +109,7 @@ export class StatsCounter {
         }
 
         const versionDecoded = gamestate.getVersionDisplay(server) || "Unknown (dev/old)";
-        if (!this.#data.versionCounts.hasOwnProperty(versionDecoded)) {
+        if (!Object.hasOwn(this.#data.versionCounts, versionDecoded)) {
             this.#data.versionCounts[versionDecoded] = {
                 servers: 1,
                 players: players,
@@ -118,7 +122,7 @@ export class StatsCounter {
         }
 
         const host = gsp.findMostLikely(server)
-        if (!this.#data.hostCounts.hasOwnProperty(host)) {
+        if (!Object.hasOwn(this.#data.hostCounts, host)) {
             this.#data.hostCounts[host] = {
                 servers: 1,
                 players: players,
@@ -130,42 +134,47 @@ export class StatsCounter {
             this.#data.hostCounts[host].list.push(server)
         }
 
-        if (!players) {
-            return
-        }
-
         const playerStats = this.#data.players;
         playerStats.total += players;
-        playerStats.inQueue += server.gs_decoded?.currentQueue || 0;
-        if (!server.data.player_list) {
+        const queue = Number(server.gs_decoded?.currentQueue);
+        if (Number.isFinite(queue) && queue > 0) playerStats.inQueue += queue;
+
+        if (server.is_dev) {
+            playerStats.dev += players;
+        } else if (server.is_official) {
+            playerStats.official += players;
+        } else {
+            playerStats.community += players;
+        }
+
+        const playerList = Array.isArray(server.data.player_list) ? server.data.player_list : null;
+        if (!playerList) {
             playerStats.unknownPlatform += players;
         } else {
-            if (server.is_dev) {
-                playerStats.dev += players
-            } else if (server.is_official) {
-                playerStats.official += players
-            } else {
-                playerStats.community += players
-            }
-
-            server.data.player_list.forEach(player => {
-                if (!player.name && player.duration > 180) {
+            playerList.slice(0, players).forEach(player => {
+                if (!player) {
+                    playerStats.unknownPlatform += 1;
+                    return;
+                }
+                if (!player.name && Number(player.duration) > 180) {
                     playerStats.nonSteam += 1
                 } else {
                     playerStats.steam += 1
                 }
             })
+            playerStats.unknownPlatform += Math.max(0, players - playerList.length);
         }
     }
 
     #percent(x, total) {
+        if (!total) return "0.00";
         return Number(Number(x / total).toFixed(4) * 100).toFixed(2)
     }
 
     #makeList(groupTitle, list) {
         const listItems = []
         list.forEach((item) => {
-            listItems.push(`<li>${item.key} &mdash; ${item.value.players.toLocaleString()} players ${item.value.servers.toLocaleString()} servers</li>`)
+            listItems.push(`<li>${escapeHtml(item.key)} &mdash; ${item.value.players.toLocaleString()} players ${item.value.servers.toLocaleString()} servers</li>`)
         })
 
         return `<li>${groupTitle}<ul>${listItems.join("")}</ul></li>`
@@ -174,7 +183,7 @@ export class StatsCounter {
     #sortObjectDesc(obj) {
         var arr = [];
         for (var prop in obj) {
-            if (obj.hasOwnProperty(prop)) {
+            if (Object.hasOwn(obj, prop)) {
                 arr.push({
                     'key': prop,
                     'value': obj[prop]
@@ -200,13 +209,13 @@ export class StatsCounter {
                     <li>${playerStats.steam.toLocaleString()} steam players (${this.#percent(playerStats.steam, playerStats.total)}%)
                     </li>
                     <li>${playerStats.nonSteam.toLocaleString()} non-steam players (${this.#percent(playerStats.nonSteam, playerStats.total)}%) 
-                        <i class="bi bi-info-circle" data-bs-toggle="modal" data-bs-target="#winPlayersModal" style="cursor:pointer;color:cornflowerblue" title="Server breakdown"></i>
+                        <button type="button" class="icon-toggle bi bi-info-circle" data-bs-toggle="modal" data-bs-target="#winPlayersModal" style="color:cornflowerblue" aria-label="Non-Steam player server breakdown"></button>
                     </li>
                     <li>${playerStats.unknownPlatform.toLocaleString()} 
                         unknown platform
                         (${this.#percent(playerStats.unknownPlatform, playerStats.total)}%)
                         <span data-bs-html="true" data-bs-toggle="tooltip" data-bs-title="Total from servers that the steam A2S_PLAYER query failed. Platform (steam or not) is determined if a player's name comes back blank from the players query.">
-                            <i class="bi bi-info-circle" data-bs-toggle="modal" data-bs-target="#failedPlayersModal" style="cursor:pointer;color:cornflowerblue"></i>
+                            <button type="button" class="icon-toggle bi bi-info-circle" data-bs-toggle="modal" data-bs-target="#failedPlayersModal" style="color:cornflowerblue" aria-label="Unknown platform server breakdown"></button>
                         </span>
                     </li>
                     <li>${playerStats.official.toLocaleString()} on official servers (${this.#percent(playerStats.official, playerStats.total)}%)</li>

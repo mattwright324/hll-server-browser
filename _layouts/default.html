@@ -29,6 +29,8 @@
     <script type="importmap">
         {"imports": {
             "dom": "./js/dom.js?v={{ cache_buster }}",
+            "debug": "./js/debug.js?v={{ cache_buster }}",
+            "filter": "./js/filter.js?v={{ cache_buster }}",
             "util": "./js/util.js?v={{ cache_buster }}",
             "server": "./js/server.js?v={{ cache_buster }}",
             "stats": "./js/stats.js?v={{ cache_buster }}",
@@ -213,20 +215,20 @@
             <h5>General Name Filters</h5>
             <p>Pre-defined server name filters for various langs/regions. Results will not be perfect.</p>
             <div style="display: grid; grid-template-columns: auto auto auto auto; grid-gap: 7px; text-align: center">
-                <div data-val="all" class="name-filter">ALL (none)</div>
-                <div data-val="en" class="name-filter">ENG</div>
-                <div data-val="en-us" class="name-filter">ENG (US)</div>
-                <div data-val="en-eu" class="name-filter">ENG (EU)</div>
-                <div data-val="fr" class="name-filter">FR</div>
-                <div data-val="cn" class="name-filter">CN</div>
-                <div data-val="ger" class="name-filter">GER</div>
-                <div data-val="spa" class="name-filter">SPA/ESP</div>
-                <div data-val="rus" class="name-filter">RUS</div>
-                <div data-val="aus" class="name-filter">AUS</div>
-                <div data-val="nl" class="name-filter">NL</div>
-                <div data-val="official" class="name-filter">Official</div>
-                <div data-val="other" class="name-filter">Other</div>
-                <div data-val="custom" class="name-filter">Custom</div>
+                <button type="button" data-val="all" class="name-filter" aria-pressed="false">ALL (none)</button>
+                <button type="button" data-val="en" class="name-filter" aria-pressed="false">ENG</button>
+                <button type="button" data-val="en-us" class="name-filter" aria-pressed="false">ENG (US)</button>
+                <button type="button" data-val="en-eu" class="name-filter" aria-pressed="false">ENG (EU)</button>
+                <button type="button" data-val="fr" class="name-filter" aria-pressed="false">FR</button>
+                <button type="button" data-val="cn" class="name-filter" aria-pressed="false">CN</button>
+                <button type="button" data-val="ger" class="name-filter" aria-pressed="false">GER</button>
+                <button type="button" data-val="spa" class="name-filter" aria-pressed="false">SPA/ESP</button>
+                <button type="button" data-val="rus" class="name-filter" aria-pressed="false">RUS</button>
+                <button type="button" data-val="aus" class="name-filter" aria-pressed="false">AUS</button>
+                <button type="button" data-val="nl" class="name-filter" aria-pressed="false">NL</button>
+                <button type="button" data-val="official" class="name-filter" aria-pressed="false">Official</button>
+                <button type="button" data-val="other" class="name-filter" aria-pressed="false">Other</button>
+                <button type="button" data-val="custom" class="name-filter" aria-pressed="false">Custom</button>
             </div>
         </div>
         <div class="col-sm-12 col-md-4">

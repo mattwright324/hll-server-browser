@@ -271,7 +271,7 @@ table.dataTable tbody td {
 
 .badge.P {
     background-color: rgb(108, 150, 125)!important;
-    color: white!important
+    color: black!important
 }
 
 .badge.F {
@@ -307,6 +307,9 @@ table.dataTable tbody td {
     border-radius: 10px;
     border: 2px dashed transparent;
     cursor: pointer;
+    background: transparent;
+    color: inherit;
+    font: inherit;
 }
 
 .name-filter:hover {
@@ -314,6 +317,11 @@ table.dataTable tbody td {
 }
 .name-filter.selected {
     border: 2px dashed cornflowerblue;
+}
+.name-filter:focus-visible,
+.icon-toggle:focus-visible {
+    outline: 2px solid cornflowerblue;
+    outline-offset: 2px;
 }
 
 .quick-join {
@@ -323,6 +331,7 @@ table.dataTable tbody td {
     text-shadow: 1px 1px 6px black;
     height: 120px;
     width: 300px;
+    max-width: 100%;
     background-size: cover;
 }
 .quick-join::before {
@@ -365,6 +374,12 @@ table.dataTable tbody td {
 .fav {
     cursor: pointer;
     color: grey;
+}
+.icon-toggle {
+    border: 0;
+    padding: 0;
+    background: transparent;
+    line-height: 1;
 }
 .fav.selected {
     color: yellow
