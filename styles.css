@@ -324,53 +324,6 @@ table.dataTable tbody td {
     outline-offset: 2px;
 }
 
-.quick-join {
-    font-weight: bold;
-    border: none;
-    color: white;
-    text-shadow: 1px 1px 6px black;
-    height: 120px;
-    width: 300px;
-    max-width: 100%;
-    background-size: cover;
-}
-.quick-join::before {
-    content:"";
-    position:absolute;
-    left:0;
-    top:0;
-    width:100%;
-    height:100%;
-    z-index:-1;
-    filter: grayscale(50%);
-    background-size: cover;
-    border-radius: 6px;
-}
-
-.quick-join:hover {
-    filter: grayscale(0%) contrast(125%) brightness(115%);
-}
-
-.quick-join[disabled] {
-    filter: grayscale(100%) blur(1px);
-}
-
-#join-seeding {
-    border: 1px solid greenyellow;
-    color: greenyellow;
-}
-#join-seeding::before {
-    background-image: url("./seeding.webp");
-}
-
-#join-live {
-    border: 1px solid deepskyblue;
-    color: deepskyblue;
-}
-#join-live::before {
-    background-image: url("./populated.webp");
-}
-
 .fav {
     cursor: pointer;
     color: grey;

@@ -93,47 +93,6 @@
     </span>
 </nav>
 
-<div class="container">
-    <div class="alert alert-danger" role="alert">
-        Steam quick connect <strong>steam://connect/{ip:port}</strong> does not currently work.
-        You will see an error message "unable to connect to server app id specified by server is invalid".
-        <br>
-        See the
-        <a target="_blank" href="https://steamcommunity.com/groups/SteamClientBeta/discussions/3/3809535498457391531/">
-            discussion
-        </a>
-        and
-        <a target="_blank" href="https://steamcommunity.com/groups/SteamClientBeta/discussions/0/3877093932381811112/">
-            bug report
-        </a>.
-    </div>
-</div>
-<div class="container pt-3 pb-3" align="center">
-    <h3>Steam Quick Join</h3>
-    <div class="row justify-content-md-center">
-        <div class="col col-md-auto mb-3">
-            <div class="input-group mb-3">
-                <button class="btn quick-join" id="join-seeding" disabled="disabled">
-                    <span style="float:left">Quick Join<br>Random Seeding! <br>(3-50 players)</span>
-                    <span style="float:right;font-size:45px">🌱</span>
-                </button>
-                <span class="input-group-text" id="seeding-count">## servers</span>
-            </div>
-            <small class="text-muted">Help servers go live (40 pop)</small>
-        </div>
-        <div class="col col-md-auto mb-3">
-            <div class="input-group mb-3">
-                <button class="btn quick-join" id="join-live" disabled="disabled">
-                    <span style="float:left">Quick Join<br>Random Live! <br>(40-91 players or VIP)</span>
-                    <span style="float:right;font-size:45px">🏟</span>
-                </button>
-                <span class="input-group-text" id="live-count">## servers</span>
-            </div>
-            <small class="text-muted">Live, Instant join, No queue</small>
-        </div>
-    </div>
-</div>
-
 <div class="container pt-3 pb-3">
     <h3>Server List</h3>
     <div class="row">
@@ -313,7 +272,6 @@
                 </div>
             </div>
             <div class="modal-footer">
-                <a type="button" class="btn btn-outline-primary join-link" href="javascript:">Join</a>
                 <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Close</button>
             </div>
         </div>

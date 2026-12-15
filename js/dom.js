@@ -42,10 +42,9 @@ export function enable_bs_tooltips() {
 }
 
 /**
- * Store all DOM elements and controls here.
+ * Store DOM controls here.
  */
 export const controls = {}
-export const elements = {}
 
 let servers = [];
 let serverByQuery = new Map();
@@ -80,7 +79,7 @@ export function set_servers(nextServers) {
                     `<i class="bi bi-steam mr-4"></i><span style="margin-right:8px">${name}</span><a class="steam-name-search" href="https://steamcommunity.com/search/users/#text=%22${search}%22" target="_blank" rel="noopener" aria-label="Search Steam for ${name}"><i class="bi bi-search"></i></a>`,
                     {display: util.formatDuration(moment.duration(Number(player.duration) || 0, "seconds")), num: Number(player.duration) || 0},
                     escapeHtml(server.data.name || "Unnamed server"),
-                    `<button type="button" data-for="${escapeHtml(server.data.query)}" class="btn btn-outline-secondary open-info">Info</button> <a class="btn btn-outline-primary" href="${escapeHtml(server.connect_url)}">Join</a>`,
+                    `<button type="button" data-for="${escapeHtml(server.data.query)}" class="btn btn-outline-secondary open-info">Info</button>`,
                 ]);
             }
             if (nonSteamCount > 0) {
@@ -139,8 +138,6 @@ const dom_load = async () => {
     new ClipboardJS(".clipboard");
     controls.shareLink = document.getElementById("shareLink");
 
-    controls.btnConnectSeeding = document.getElementById("join-seeding");
-    controls.btnConnectLive = document.getElementById("join-live");
     controls.checkLatestOnly = document.getElementById("latest-only");
     controls.checkHideEmpty = document.getElementById("hide-empty");
     controls.checkHidePassworded = document.getElementById("hide-passworded");
@@ -154,8 +151,6 @@ const dom_load = async () => {
     controls.crossplayDisabled = document.getElementById("crossplayDisabled");
     controls.checkMapKeywords = document.getElementById("map-keywords");
     controls.mapWordsTextbox = document.getElementById("mapWords");
-    elements.seedingCount = document.getElementById("seeding-count");
-    elements.liveCount = document.getElementById("live-count");
     const versionLabel = document.getElementById("ver-text");
     if (versionLabel) versionLabel.textContent = LATEST_VERSION.display;
 
@@ -457,23 +452,6 @@ const dom_load = async () => {
         controls.shareLink.value = serializeFilterParams(filterSettings(), `${location.origin}${location.pathname}`);
     };
 
-    const updateQuickJoin = () => {
-        const appliedServers = controls.serverTable.rows({search: "applied"}).data().toArray()
-            .map(row => serverByRowQuery.get(String(row[0])))
-            .filter(server => server && !server.is_offline && Number(server.data.gameId) === 686810 &&
-                (!server.gs_decoded || server.gs_decoded.version === LATEST_GS_VERSION));
-        const seeding = appliedServers.filter(server => server.status.includes("S"));
-        const live = appliedServers.filter(server => server.status.includes("L") ||
-            server.is_vip && server.players >= 40 && server.players <= 99);
-
-        controls.btnConnectSeeding.disabled = seeding.length === 0;
-        controls.btnConnectLive.disabled = live.length === 0;
-        elements.seedingCount.textContent = `${seeding.length} servers`;
-        elements.liveCount.textContent = `${live.length} servers`;
-        controls.btnConnectSeeding._joinCandidates = seeding;
-        controls.btnConnectLive._joinCandidates = live;
-    };
-
     const applyFilters = (updateShare = true) => {
         controls.serverTable.column(2).visible(!controls.checkHidePassworded.checked);
         controls.serverTable.draw();
@@ -528,7 +506,6 @@ const dom_load = async () => {
     controls.serverTable.on("draw.dt", () => {
         document.querySelectorAll(".tooltip").forEach(tooltip => tooltip.remove());
         renderDebugRows(controls.serverTable, serverByRowQuery, debugEnabled(location.search));
-        updateQuickJoin();
     });
 
     document.querySelectorAll(".name-filter").forEach(button => {
@@ -591,7 +568,6 @@ const dom_load = async () => {
 
         const infoModal = document.getElementById("infoModal");
         infoModal.querySelector(".modal-title").textContent = server.data.name || "Unnamed server";
-        infoModal.querySelector(".join-link").href = server.connect_url;
         const query = String(server.data.query || "");
         const ip = query.substring(0, query.lastIndexOf(":")) || query;
         const decoded = server.gs_decoded;
@@ -623,18 +599,9 @@ const dom_load = async () => {
         bootstrap.Modal.getOrCreateInstance(infoModal).show();
     });
 
-    const goToRandomServer = event => {
-        const candidates = event.currentTarget._joinCandidates || [];
-        if (!candidates.length) return;
-        const selected = candidates[Math.floor(Math.random() * candidates.length)];
-        location.href = selected.connect_url;
-    };
-    controls.btnConnectSeeding.addEventListener("click", goToRandomServer);
-    controls.btnConnectLive.addEventListener("click", goToRandomServer);
-
     const playerSearch = new URLSearchParams(location.search).get("playerSearch");
     if (playerSearch) controls.findPlayerTable.search(playerSearch).draw();
     applyFilters();
     readyState = "ready";
-    console.log("Loaded [controls:", controls, "] [elements:", elements, "]");
+    console.log("Loaded [controls:", controls, "]");
 }

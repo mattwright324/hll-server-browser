@@ -74,9 +74,6 @@ export class Server {
         this.#gs_decoded = this.#data?.gamestate?.decoded;
         this.#is_unknown_map = unknownMaps.has(data.map);
 
-        const query = encodeURIComponent(String(this.#data.query ?? "")).replaceAll("%3A", ":");
-        this.#connect_url = `steam://connect/${query}?appid=${encodeURIComponent(this.#data.gameId ?? "686810")}`;
-
         this.#is_offline = Object.hasOwn(this.#data, "last_success");
         this.#is_password_protected = this.#data.visibility === 1;
         const name = String(this.#data.name ?? "");
@@ -129,7 +126,6 @@ export class Server {
     #rules;
     #row_data;
 
-    #connect_url;
     #players;
     #map_display;
     #status;
@@ -160,10 +156,6 @@ export class Server {
     refresh_row_data() {
         this.#row_data = this.#build_row_data();
         return this.#row_data;
-    }
-
-    get connect_url() {
-        return this.#connect_url;
     }
 
     get map_display() {
@@ -426,8 +418,7 @@ export class Server {
             // 0: serverMap key; hidden
             escapeHtml(this.#data.query),
             // 1: buttons
-            `<button type="button" data-for="${escapeHtml(this.#data.query)}" class="btn btn-outline-secondary open-info ${statuses.join(" ")}">Info</button>
-            <a class="btn btn-outline-primary ${statuses.join(" ")}" href="${escapeHtml(this.#connect_url)}">Join</a>`,
+            `<button type="button" data-for="${escapeHtml(this.#data.query)}" class="btn btn-outline-secondary open-info ${statuses.join(" ")}">Info</button>`,
             // 2: password protected; default hidden
             {
                 "display": this.#data.visibility === 1 ? `<i class="bi bi-key-fill ${statuses.join(" ")}" style="color:rgb(255, 193, 7)"></i>` : "",
