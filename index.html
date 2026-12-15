@@ -1,4 +1,382 @@
 ---
-layout: default
-title: HLL Server Browser (concept)
 ---
+<!DOCTYPE html>
+<html lang="en" data-bs-theme="dark">
+<head>
+    {% assign cache_buster = site.time | date_to_xmlschema -%}
+
+    <meta charset="UTF-8">
+    <meta name="description"
+          content="Web server browser for Hell Let Loose. Quickly connect to any server. Continually refreshes roughly every 30 seconds.">
+    <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
+    <meta name="build" content="{{ cache_buster }}">
+    <title>HLL Server Browser</title>
+    <link rel="icon" href="./icon.png">
+
+    <!-- Dependencies -->
+    <script src="//cdn.jsdelivr.net/npm/jquery@4.1.0/dist/jquery.min.js" type="text/javascript"></script>
+    <link href="//cdn.jsdelivr.net/npm/bootstrap-icons@1.13.2/font/bootstrap-icons.min.css" rel="stylesheet">
+    <link href="//cdn.jsdelivr.net/npm/bootstrap@5.3.9/dist/css/bootstrap.min.css" rel="stylesheet">
+    <script src="//cdn.jsdelivr.net/npm/bootstrap@5.3.9/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="//cdn.jsdelivr.net/npm/socket.io-client@4.8.4/dist/socket.io.min.js" type="text/javascript"></script>
+    <script src="//cdn.jsdelivr.net/npm/clipboard@2.0.11/dist/clipboard.min.js"></script>
+    <script src="//cdn.jsdelivr.net/npm/moment@2.31.0/moment.min.js" type="text/javascript"></script>
+
+    <link href="//cdn.datatables.net/3.1.8/css/dataTables.bootstrap5.min.css" rel="stylesheet">
+    <script src="//cdn.datatables.net/3.1.8/js/dataTables.min.js"></script>
+    <script src="//cdn.datatables.net/3.1.8/js/dataTables.bootstrap5.js"></script>
+
+    <!-- Apps -->
+    <link href="./styles.css?v={{ cache_buster }}" rel="stylesheet"/>
+    <script type="importmap">
+        {"imports": {
+            "dom": "./js/dom.js?v={{ cache_buster }}",
+            "debug": "./js/debug.js?v={{ cache_buster }}",
+            "filter": "./js/filter.js?v={{ cache_buster }}",
+            "util": "./js/util.js?v={{ cache_buster }}",
+            "server": "./js/server.js?v={{ cache_buster }}",
+            "stats": "./js/stats.js?v={{ cache_buster }}",
+            "gamestate": "./js/gamestate.js?v={{ cache_buster }}",
+            "gsp": "./js/gsp.js?v={{ cache_buster }}"
+        }}
+    </script>
+    <script type="module" src="./js/main.js?v={{ cache_buster }}"></script>
+
+    <!-- Analytics -->
+    <script defer data-domain="mattw.io" src="https://plausible.io/js/plausible.js"></script>
+</head>
+<body>
+<nav class="navbar navbar-expand-lg navbar-light mb-3" style="border-bottom: 1px solid rgba(127,127,127,0.1);">
+    <span class="container">
+        <div class="navbar-brand">
+            <img src="./icon.png" alt="" class="d-inline-block align-text-top"><span style="padding-left: .75rem;">HLL Server Browser</span>
+        </div>
+        <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarSupportedContent"
+                aria-controls="navbarSupportedContent" aria-expanded="false" aria-label="Toggle navigation">
+            <span class="navbar-toggler-icon"></span>
+        </button>
+        <div class="collapse navbar-collapse" id="navbarSupportedContent">
+            <ul class="navbar-nav me-auto mb-2 mb-lg-0">
+                <li class="nav-item dropdown">
+                    <a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">
+                        Toolset
+                    </a>
+                    <ul class="dropdown-menu">
+                        <li><a class="dropdown-item" href="https://mattw.io/maps-let-loose/">
+                            <img width=20 src="https://mattw.io/maps-let-loose/icon.png">
+                            Maps Let Loose
+                        </a></li>
+                        <li><a class="dropdown-item" href="https://mattw.io/hll-engineer-calc/">
+                            <img width=20 src="https://mattw.io/hll-engineer-calc/icon.png">
+                            HLL Engineer Calculator
+                        </a></li>
+                        <li><a class="dropdown-item" href="https://mattw.io/hll-map-rotation/">
+                            <img width=20 src="https://mattw.io/hll-map-rotation/icon.png">
+                            HLL Map Rotation Generator
+                        </a></li>
+                        <li><a class="dropdown-item" href="https://mattw.io/hll-server-browser/">
+                            <img width=20 src="https://mattw.io/hll-server-browser/icon.png">
+                            HLL Server Browser (concept)
+                        </a></li>
+                        <li><a class="dropdown-item" href="https://mattw.io/hll-sound-guide/">
+                            <img width=20 src="https://mattw.io/hll-sound-guide/icon.png">
+                            HLL Sound Guide
+                        </a></li>
+                        <li><a class="dropdown-item" href="https://mattw.io/strats-let-loose/">
+                            <img width=20 src="https://mattw.io/strats-let-loose/icon.png">
+                            Strats Let Loose
+                        </a></li>
+                    </ul>
+                </li>
+            </ul>
+        </div>
+    </span>
+</nav>
+
+<div class="container">
+    <div class="alert alert-danger" role="alert">
+        Steam quick connect <strong>steam://connect/{ip:port}</strong> does not currently work.
+        You will see an error message "unable to connect to server app id specified by server is invalid".
+        <br>
+        See the
+        <a target="_blank" href="https://steamcommunity.com/groups/SteamClientBeta/discussions/3/3809535498457391531/">
+            discussion
+        </a>
+        and
+        <a target="_blank" href="https://steamcommunity.com/groups/SteamClientBeta/discussions/0/3877093932381811112/">
+            bug report
+        </a>.
+    </div>
+</div>
+<div class="container pt-3 pb-3" align="center">
+    <h3>Steam Quick Join</h3>
+    <div class="row justify-content-md-center">
+        <div class="col col-md-auto mb-3">
+            <div class="input-group mb-3">
+                <button class="btn quick-join" id="join-seeding" disabled="disabled">
+                    <span style="float:left">Quick Join<br>Random Seeding! <br>(3-50 players)</span>
+                    <span style="float:right;font-size:45px">🌱</span>
+                </button>
+                <span class="input-group-text" id="seeding-count">## servers</span>
+            </div>
+            <small class="text-muted">Help servers go live (40 pop)</small>
+        </div>
+        <div class="col col-md-auto mb-3">
+            <div class="input-group mb-3">
+                <button class="btn quick-join" id="join-live" disabled="disabled">
+                    <span style="float:left">Quick Join<br>Random Live! <br>(40-91 players or VIP)</span>
+                    <span style="float:right;font-size:45px">🏟</span>
+                </button>
+                <span class="input-group-text" id="live-count">## servers</span>
+            </div>
+            <small class="text-muted">Live, Instant join, No queue</small>
+        </div>
+    </div>
+</div>
+
+<div class="container pt-3 pb-3">
+    <h3>Server List</h3>
+    <div class="row">
+        <div class="col-sm-12 col-md-4">
+            <div class="input-group mb-3">
+                <span class="input-group-text">Last updated</span>
+                <span class="input-group-text last-updated">...</span>
+            </div>
+
+            <div class="form-check">
+                <input class="form-check-input" type="checkbox" value="" id="latest-only" checked>
+                <label class="form-check-label" for="latest-only">
+                    Latest server version only (<span id="ver-text">...</span>)
+                </label>
+            </div>
+
+            <div class="form-check">
+                <input class="form-check-input" type="checkbox" value="" id="hide-empty">
+                <label class="form-check-label" for="hide-empty">
+                    Hide empty servers
+                </label>
+            </div>
+
+            <div class="form-check">
+                <input class="form-check-input" type="checkbox" value="" id="hide-passworded" checked>
+                <label class="form-check-label" for="hide-passworded">
+                    Hide passworded servers
+                </label>
+            </div>
+            <div class="form-check">
+                <input class="form-check-input" type="checkbox" value="" id="max-100-only" checked>
+                <label class="form-check-label" for="max-100-only">
+                    100 max player servers only
+                </label>
+            </div>
+            <div class="mb-3">
+                <div class="form-check" style="margin-bottom: 5px">
+                    <input class="form-check-input" type="checkbox" value="" id="ignore-keywords" checked>
+                    <label class="form-check-label" for="ignore-keywords">
+                        Ignore server names that contain
+                    </label>
+                </div>
+                <textarea class="form-control" id="ignoreWords" rows="2" aria-describedby="help"></textarea>
+                <div id="help" class="form-text">Comma separated list of words or phrases</div>
+            </div>
+            <div class="mb-3">
+                <div class="form-check" style="margin-bottom: 5px">
+                    <input class="form-check-input" type="checkbox" value="" id="only-keywords" checked>
+                    <label class="form-check-label" for="only-keywords">
+                        Only server names that contain
+                    </label>
+                </div>
+                <textarea class="form-control" id="onlyWords" rows="2" aria-describedby="onlyHelp"></textarea>
+                <div id="onlyHelp" class="form-text">Comma separated list of words or phrases</div>
+            </div>
+            <div class="mb-3">
+                <span style="margin-right: 10px">Crossplay status</span>
+                <div class="btn-group" role="group" aria-label="Basic radio toggle button group">
+                    <input type="radio" class="btn-check" name="btnradio" id="crossplayEnabled" autocomplete="off">
+                    <label class="btn btn-outline-success btn-sm" for="crossplayEnabled" title="Enabled"><i class="bi bi-check-lg"></i> Enabled</label>
+
+                    <input type="radio" class="btn-check" name="btnradio" id="crossplayAny" autocomplete="off" checked>
+                    <label class="btn btn-outline-info btn-sm" for="crossplayAny" title="Any"><i class="bi bi-circle"></i> Any</label>
+
+                    <input type="radio" class="btn-check" name="btnradio" id="crossplayDisabled" autocomplete="off">
+                    <label class="btn btn-outline-danger btn-sm" for="crossplayDisabled" title="Disabled"><i class="bi bi-x-lg"></i> Disabled</label>
+                </div>
+            </div>
+            <div class="mb-3">
+                <div class="form-check" style="margin-bottom: 5px">
+                    <input class="form-check-input" type="checkbox" value="" id="map-keywords" checked>
+                    <label class="form-check-label" for="map-keywords">
+                        Only map names that contain
+                    </label>
+                </div>
+                <textarea class="form-control" id="mapWords" rows="1" aria-describedby="mapHelp"></textarea>
+                <div id="mapHelp" class="form-text">Comma separated list of words or phrases</div>
+            </div>
+        </div>
+        <div class="col-sm-12 col-md-4">
+            <h5>General Name Filters</h5>
+            <p>Pre-defined server name filters for various langs/regions. Results will not be perfect.</p>
+            <div style="display: grid; grid-template-columns: auto auto auto auto; grid-gap: 7px; text-align: center">
+                <button type="button" data-val="all" class="name-filter" aria-pressed="false">ALL (none)</button>
+                <button type="button" data-val="en" class="name-filter" aria-pressed="false">ENG</button>
+                <button type="button" data-val="en-us" class="name-filter" aria-pressed="false">ENG (US)</button>
+                <button type="button" data-val="en-eu" class="name-filter" aria-pressed="false">ENG (EU)</button>
+                <button type="button" data-val="fr" class="name-filter" aria-pressed="false">FR</button>
+                <button type="button" data-val="cn" class="name-filter" aria-pressed="false">CN</button>
+                <button type="button" data-val="ger" class="name-filter" aria-pressed="false">GER</button>
+                <button type="button" data-val="spa" class="name-filter" aria-pressed="false">SPA/ESP</button>
+                <button type="button" data-val="rus" class="name-filter" aria-pressed="false">RUS</button>
+                <button type="button" data-val="aus" class="name-filter" aria-pressed="false">AUS</button>
+                <button type="button" data-val="nl" class="name-filter" aria-pressed="false">NL</button>
+                <button type="button" data-val="official" class="name-filter" aria-pressed="false">Official</button>
+                <button type="button" data-val="other" class="name-filter" aria-pressed="false">Other</button>
+                <button type="button" data-val="custom" class="name-filter" aria-pressed="false">Custom</button>
+            </div>
+        </div>
+        <div class="col-sm-12 col-md-4">
+            <h5>Share</h5>
+            <p>Share this server search config</p>
+            <div class="input-group" style="max-width: 226px;">
+                <input type="text" class="form-control" aria-describedby="copy" id="shareLink" autocomplete="off">
+                <button class="btn btn-primary clipboard" type="button"  data-clipboard-target="#shareLink"><i class="bi bi-clipboard"></i></button>
+            </div>
+        </div>
+    </div>
+    <br>
+
+    <div class="table-responsive">
+        <table id="server-table" class="table table-hover" style="width:100%"></table>
+    </div>
+    <br>
+
+    <p class="text-muted">
+        Things I wish were possible but are not:
+    </p>
+    <ul class="text-muted">
+        <li>I can only guess how much time is left when the query detects a map change. There is no game time returned by the server.</li>
+        <li>
+            HLL does not use Steam region filters so the only way is to go off region/lang terms (or lack of) in server names.
+            Free geo-ip is not reliable - several times I have seen US servers reported as outside the US.
+        </li>
+        <li>Since the server queries are centralized, I cannot display ping as it would be different for everyone.</li>
+    </ul>
+    <br>
+</div>
+
+<div class="container pt-3 pb-3" id="find-a-player">
+    <h3>Find a Steam Player</h3>
+    <div class="table-responsive">
+        <table id="find-players-table" class="table table-hover" style="width:100%"></table>
+    </div>
+</div>
+
+<div class="container pt-3 pb-3">
+    <h3>Stats</h3>
+    <p class="text-muted">Player and server stats as of <span class="last-updated"></span></p>
+    <ul id="player-stats" class="text-muted"></ul>
+    <p class="text-muted">Note:</p>
+    <ul class="text-muted">
+        <li>
+            Numbers are live in-the-moment and should be accurate.
+        </li>
+        <li>
+            Windows & Epic player names come back blank with a huge and incorrect join duration so are not listed in the find a player table.
+            I believe this incorrect join duration is the server uptime value (how long since it last restarted) and it would be very weird if it actually is.
+        </li>
+        <li>
+            Use <a target="_blank" href="https://steamcharts.com/app/686810">steamcharts</a> or
+            <a target="_blank" href="https://www.battlemetrics.com/servers/hll/stats">battlemetrics</a> for more historical data.
+            However, with how these services work they will not factor in Gamepass (Windows) or Epic Games players.
+            <ul>
+                <li>Steam Charts uses numbers from the Steam Web API only and does not query any servers (as in how many people launched the game in Steam alone), <a target="_blank" href="https://steamcharts.com/about">see here</a>.</li>
+                <li>BattleMetrics works by counting players from the steam server players query. However, since non-steam players come back as blank names (for whatever reason because of Team17) they get filtered out in BM.</li>
+            </ul>
+        </li>
+    </ul>
+    <div id="serverCharts"></div>
+</div>
+
+<!-- Modal -->
+<div class="modal fade" id="infoModal" tabindex="-1" aria-labelledby="infoModal" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h1 class="modal-title fs-5">Server Title</h1>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <h5>Additional Info</h5>
+                <div id="additional-info" class="mb-4"></div>
+                <h5>Players</h5>
+                <div class="table-responsive">
+                    <table id="player-table" class="table table-hover" style="width:100%"></table>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <a type="button" class="btn btn-outline-primary join-link" href="javascript:">Join</a>
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Close</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="winPlayersModal" tabindex="-1" aria-labelledby="infoModal" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h1 class="modal-title fs-5">Servers with Non-Steam Players</h1>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <p>
+                    The game on PC is currently available on two other platforms than steam.
+                </p>
+                <ul>
+                    <li><a href="https://www.xbox.com/en-US/games/store/hell-let-loose/9n44wk3wv2hj?ocid=storeforweb">
+                        https://www.xbox.com/en-US/games/store/hell-let-loose/9n44wk3wv2hj?ocid=storeforweb
+                    </a></li>
+                    <li><a href="https://store.epicgames.com/en-US/p/hell-let-loose-03f036">
+                        https://store.epicgames.com/en-US/p/hell-let-loose-03f036
+                    </a></li>
+                </ul>
+                <div class="table-responsive">
+                    <table id="winplayer-server-table" class="table table-hover" style="width:100%"></table>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Close</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="failedPlayersModal" tabindex="-1" aria-labelledby="infoModal" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h1 class="modal-title fs-5">Servers that failed A2S_PLAYERS</h1>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <p>
+                    These are the servers which the
+                    <a target="_blank" href="https://developer.valvesoftware.com/wiki/Server_queries#A2S_PLAYER">a2s_players query</a>
+                    timed out or failed for any potential number of reasons.
+                </p>
+                <div class="table-responsive">
+                    <table id="failedplayers-server-table" class="table table-hover" style="width:100%"></table>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Close</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="ui container" style="padding-top:3%;padding-bottom:3%;color:darkgray;text-align:center">
+    mattwright324 | 2026 | <a href="/">home</a> | <a target="_blank" href="https://github.com/mattwright324">github</a>
+    | <a target="_blank" href="https://github.com/mattwright324/hll-server-browser">hll-server-browser</a>
+</div>
+</body>
+</html>

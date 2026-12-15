@@ -506,9 +506,8 @@ const dom_load = async () => {
         });
     }
 
-    DataTable.ext.search.push((settings, rowData, dataIndex, originalRowData) => {
-        if (settings.nTable?.id !== "server-table") return true;
-        const server = serverByRowQuery.get(String(originalRowData[0]));
+    controls.serverTable.search.fixed("server-filters", (searchString, rowData) => {
+        const server = serverByRowQuery.get(String(rowData[0]));
         return server ? serverMatchesFilters(server, filterSettings(), LATEST_GS_VERSION) : false;
     });
 
