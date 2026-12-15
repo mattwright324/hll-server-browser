@@ -249,6 +249,21 @@ function base64ToHex(base64) {
 const hex2bin = (hex) => hex.split('').map(i =>
     parseInt(i, 16).toString(2).padStart(4, '0')).join('');
 
+function formatRemainingTime(seconds) {
+    const hours = Math.floor(seconds / 3600);
+    const minutes = Math.floor((seconds % 3600) / 60);
+    const remainingSeconds = seconds % 60;
+    return [hours, minutes, remainingSeconds].map(value => String(value).padStart(2, '0')).join(':');
+}
+
+function littleEndian16(value) {
+    return (value & 0xff) * 256 + (value >>> 8);
+}
+
+function littleEndian32(value) {
+    return (value & 0xff) * 0x1000000 + ((value >>> 8) & 0xff) * 0x10000 + ((value >>> 16) & 0xff) * 0x100 + (value >>> 24);
+}
+
 export function decode(gsBase64) {
     const hex = base64ToHex(gsBase64);
     const bin = hex2bin(hex);
@@ -261,11 +276,12 @@ export function decode(gsBase64) {
     function readBin(len, desc, color, func) {
         color = color || "cornflowerblue";
         const bitStr = bin2.slice(0, len);
+        const parsedValue = bitStr.length === len ? parseInt(bitStr, 2) : null;
+        const value = Number.isFinite(parsedValue) ? parsedValue : null;
         bits.push(`<td style="color:${color};border:2px dashed ${color};text-wrap: nowrap">${bitStr.split("").reverse().join("").replaceAll(/(\d{4})/g, '$1 ').trim().split("").reverse().join("")}</td>`)
         descs.push(`<td style="color:${color};border:2px dashed ${color}">${desc}</td>`)
-        const value = parseInt(bitStr, 2);
         bin2 = bin2.slice(len)
-        sections.push(`<td style="color:${color};border:2px dashed ${color}">${func ? func(value) : value}</td>`)
+        sections.push(`<td style="color:${color};border:2px dashed ${color}">${value === null ? "?" : func ? func(value) : value}</td>`)
         return value;
     }
 
@@ -274,7 +290,11 @@ export function decode(gsBase64) {
     const gamemode = readBin(4, "Game mode");
     readBin(8, "???", "yellowgreen");
 
-    readBin(16, "???", "yellowgreen");
+    let beaconPort = null;
+    readBin(16, "Beacon Port", "yellowgreen", value => {
+        beaconPort = littleEndian16(value);
+        return beaconPort;
+    });
     readBin(32, "Build/Version");
     readBin(7, "Players");
     readBin(1, "Official", "cornflowerblue", val => val === 1);
@@ -302,15 +322,26 @@ export function decode(gsBase64) {
     readBin(4, "Warmup Time (Min)");
     readBin(8, "???", "yellowgreen");
 
-    readBin(4, "Time?", "yellowgreen");
-    readBin(4, "Time?", "yellowgreen");
-    readBin(4, "Time?", "yellowgreen");
-    readBin(4, "Time?", "yellowgreen");
-    readBin(21, "_", "yellowgreen");
-    readBin(3, "Allies Score");
-    readBin(29, "_", "yellowgreen");
-    readBin(3, "Axis Score");
-    readBin(24, "_", "yellowgreen");
+    let timeRemaining = null;
+    readBin(16, "Candidate Time (HH:MM:SS)", "yellowgreen", value => {
+        timeRemaining = (value & 0xff) * 256 + (value >>> 8);
+        return formatRemainingTime(timeRemaining);
+    });
+    const alliesScore = readBin(8, "Allies Score", "yellowgreen");
+    const axisScore = readBin(8, "Axis Score", "yellowgreen");
+    const isConquest = gamemode === 8;
+    let alliesMorale = null;
+    let axisMorale = null;
+    readBin(32, isConquest ? "Conquest Allies Morale" : "???", "yellowgreen", value => {
+        if (!isConquest) return value;
+        alliesMorale = littleEndian32(value);
+        return alliesMorale;
+    });
+    readBin(32, isConquest ? "Conquest Axis Morale" : "???", "yellowgreen", value => {
+        if (!isConquest) return value;
+        axisMorale = littleEndian32(value);
+        return axisMorale;
+    });
 
     if (bin2) {
         readBin(bin2.length, "Remaining", "red")
@@ -320,6 +351,6 @@ export function decode(gsBase64) {
         bits: bits,
         sections: sections,
         descs: descs,
-        decoded: {gamemode, currentVip, maxVip, currentQueue, maxQueue, offensiveSide, map, timeOfDay, weather},
+        decoded: {gamemode, currentVip, maxVip, currentQueue, maxQueue, offensiveSide, map, timeOfDay, weather, candidateBeaconPort: beaconPort, candidateTimeSeconds: timeRemaining, candidateScoreByte22: alliesScore, candidateScoreByte23: axisScore, conquestMorale24to27: alliesMorale, conquestMorale28to31: axisMorale},
     }
 }
