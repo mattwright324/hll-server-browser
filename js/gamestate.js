@@ -264,6 +264,20 @@ function littleEndian32(value) {
     return (value & 0xff) * 0x1000000 + ((value >>> 8) & 0xff) * 0x10000 + ((value >>> 16) & 0xff) * 0x100 + (value >>> 24);
 }
 
+export function getTimeRemainingSeconds(gsBase64) {
+    if (typeof gsBase64 !== "string") return null;
+
+    try {
+        const raw = atob(gsBase64);
+        if (raw.length < 22) return null;
+
+        const value = raw.charCodeAt(20) * 256 + raw.charCodeAt(21);
+        return littleEndian16(value);
+    } catch (e) {
+        return null;
+    }
+}
+
 export function decode(gsBase64) {
     const hex = base64ToHex(gsBase64);
     const bin = hex2bin(hex);
@@ -351,6 +365,6 @@ export function decode(gsBase64) {
         bits: bits,
         sections: sections,
         descs: descs,
-        decoded: {gamemode, currentVip, maxVip, currentQueue, maxQueue, offensiveSide, map, timeOfDay, weather, candidateBeaconPort: beaconPort, candidateTimeSeconds: timeRemaining, candidateScoreByte22: alliesScore, candidateScoreByte23: axisScore, conquestMorale24to27: alliesMorale, conquestMorale28to31: axisMorale},
+        decoded: {gamemode, currentVip, maxVip, currentQueue, maxQueue, offensiveSide, map, timeOfDay, weather, beaconPort, timeRemaining, alliesScore, axisScore, alliesMorale, axisMorale},
     }
 }

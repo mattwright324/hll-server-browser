@@ -290,7 +290,14 @@ export class Server {
         }
 
         let runtime = ""
-        if (Object.hasOwn(this.#data, "map_change")) {
+        const timeRemaining = this.#is_offline
+            ? null
+            : gamestate.getTimeRemainingSeconds(this.#data?.gamestate?.raw);
+        if (timeRemaining !== null) {
+            const tooltipText = "Game time remaining<br>(reported by gamestate)";
+            const text = `${util.formatDuration(moment.duration(timeRemaining, "seconds"), true)} left`;
+            runtime = `<span data-bs-html="true" data-bs-toggle="tooltip" data-bs-title="${tooltipText}"><i class="bi bi-clock-history"></i> ${text}</span>`;
+        } else if (Object.hasOwn(this.#data, "map_change")) {
             const changeTime = moment(this.#data.map_change);
             const duration = moment.duration(moment().diff(changeTime))
             const warfareEndTime = moment(this.#data.map_change).add(1.5, 'hour')
