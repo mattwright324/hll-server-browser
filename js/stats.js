@@ -1,10 +1,7 @@
 import {Server} from "server";
 import * as gamestate from "gamestate";
 import * as gsp from "gsp";
-
-const escapeHtml = value => String(value ?? "").replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;").replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;").replaceAll("'", "&#39;");
+import * as util from "util";
 
 export class StatsCounter {
 
@@ -174,7 +171,7 @@ export class StatsCounter {
     #makeList(groupTitle, list) {
         const listItems = []
         list.forEach((item) => {
-            listItems.push(`<li>${escapeHtml(item.key)} &mdash; ${item.value.players.toLocaleString()} players ${item.value.servers.toLocaleString()} servers</li>`)
+            listItems.push(`<li>${util.escapeHtml(item.key)} &mdash; ${item.value.players.toLocaleString()} players ${item.value.servers.toLocaleString()} servers</li>`)
         })
 
         return `<li>${groupTitle}<ul>${listItems.join("")}</ul></li>`

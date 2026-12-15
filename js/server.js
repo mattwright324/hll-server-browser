@@ -1,10 +1,6 @@
 import * as util from "util";
 import * as gamestate from "gamestate";
 
-const escapeHtml = value => String(value ?? "").replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;").replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;").replaceAll("'", "&#39;");
-
 function storedQueries(key) {
     try {
         const value = typeof localStorage === "undefined" ? null : localStorage.getItem(key);
@@ -276,7 +272,7 @@ export class Server {
                 tooltipPlayers += `... and ${playerList.length - 7} more`
             }
         }
-        tooltipPlayers = escapeHtml(tooltipPlayers.replaceAll('[', '').replaceAll(']', ''));
+        tooltipPlayers = util.escapeHtml(tooltipPlayers.replaceAll('[', '').replaceAll(']', ''));
 
         let offline_time = ""
         if (this.#is_offline) {
@@ -350,7 +346,7 @@ export class Server {
         const version = this?.#gs_decoded?.version;
         let wrongVersion = ""
         if (version && gamestate.LATEST_GS_VERSION !== version) {
-            let text = `<span class="wrong-version"><i class="bi bi-exclamation-diamond"></i> ${escapeHtml(gamestate.getVersionDisplay(this) || version)}</span>`
+            let text = `<span class="wrong-version"><i class="bi bi-exclamation-diamond"></i> ${util.escapeHtml(gamestate.getVersionDisplay(this) || version)}</span>`
             let tooltipText = `Server version does not match latest. This server is not joinable.`
             wrongVersion = `<span data-bs-html="true" data-bs-toggle="tooltip" data-bs-title="${tooltipText || " "}">${text}</span>`
         }
@@ -371,12 +367,12 @@ export class Server {
 
         let wrongGameId = ""
         if (Number(this.#data.gameId) !== 686810) {
-            let text = `<span class="wrong-gameid"><i class="bi bi-exclamation-diamond"></i> ${escapeHtml(this.#data.gameId || "???")}</span>`
+            let text = `<span class="wrong-gameid"><i class="bi bi-exclamation-diamond"></i> ${util.escapeHtml(this.#data.gameId || "???")}</span>`
             let tooltipText = `Server is not for the base game (686810).`
             wrongGameId = `<span data-bs-html="true" data-bs-toggle="tooltip" data-bs-title="${tooltipText || " "}">${text}</span>`
         }
 
-        const serverDetails = [`<span class="map-name${this.#is_unknown_map ? " unknown_map" : ""}">${escapeHtml(this.#map_display)}</span>`]
+        const serverDetails = [`<span class="map-name${this.#is_unknown_map ? " unknown_map" : ""}">${util.escapeHtml(this.#map_display)}</span>`]
         if (offline_time || runtime) {
             serverDetails.push(offline_time || runtime)
         }
@@ -399,7 +395,7 @@ export class Server {
                     <img class="map-icon ${this.#map_display.includes("Night") ? "night" : ""}" src="./maps/${this.#map_image()}" alt="">
                 </div>
                 <div style="display:inline-block">
-                    ${escapeHtml(this.#data.name || "Unnamed server")}<br>
+                    ${util.escapeHtml(this.#data.name || "Unnamed server")}<br>
                     <small class="text-muted">
                         ${serverDetails.join("<span class='separator'></span>")}
                     </small>
@@ -415,7 +411,7 @@ export class Server {
             }
 
             if (currentQueue || this.#players > 91) {
-                queueBadge = `<sup><span data-bs-toggle="tooltip" data-bs-title="Players in Queue" data-bs-html="true" class="badge ${badge}">${escapeHtml(currentQueue)}/${escapeHtml(this.#gs_decoded.maxQueue ?? "?")}</span></sup>`
+                queueBadge = `<sup><span data-bs-toggle="tooltip" data-bs-title="Players in Queue" data-bs-html="true" class="badge ${badge}">${util.escapeHtml(currentQueue)}/${util.escapeHtml(this.#gs_decoded.maxQueue ?? "?")}</span></sup>`
             } else {
                 queueBadge = ""
             }
@@ -423,9 +419,9 @@ export class Server {
 
         return [
             // 0: serverMap key; hidden
-            escapeHtml(this.#data.query),
+            util.escapeHtml(this.#data.query),
             // 1: buttons
-            `<button type="button" data-for="${escapeHtml(this.#data.query)}" class="btn btn-outline-secondary open-info ${statuses.join(" ")}">Info</button>`,
+            `<button type="button" data-for="${util.escapeHtml(this.#data.query)}" class="btn btn-outline-secondary open-info ${statuses.join(" ")}">Info</button>`,
             // 2: password protected; default hidden
             {
                 "display": this.#data.visibility === 1 ? `<i class="bi bi-key-fill ${statuses.join(" ")}" style="color:rgb(255, 193, 7)"></i>` : "",
@@ -439,19 +435,19 @@ export class Server {
             },
             // 4: players, max players, queue
             {
-                "display": `<span data-bs-toggle="tooltip" data-bs-title="${tooltipPlayers || " "}" class="player-count ${statuses.join(" ")}">${this.#players}/${escapeHtml(this.#data.maxPlayers ?? "?")}</span> ${queueBadge}`,
+                "display": `<span data-bs-toggle="tooltip" data-bs-title="${tooltipPlayers || " "}" class="player-count ${statuses.join(" ")}">${this.#players}/${util.escapeHtml(this.#data.maxPlayers ?? "?")}</span> ${queueBadge}`,
                 "num": this.#players
             },
             // 5: server name and map
             serverInfoHtml,
             // 6: "I have vip here" button
             {
-                display: `<button type="button" class="icon-toggle bi ${this.is_vip ? "bi-award-fill selected" : "bi-award"} vip ${statuses.join(" ")}" data-for="${escapeHtml(this.#data.query)}" title="I have VIP here" aria-label="I have VIP on ${escapeHtml(this.#data.name || "this server")}" aria-pressed="${this.is_vip}"></button>`,
+                display: `<button type="button" class="icon-toggle bi ${this.is_vip ? "bi-award-fill selected" : "bi-award"} vip ${statuses.join(" ")}" data-for="${util.escapeHtml(this.#data.query)}" title="I have VIP here" aria-label="I have VIP on ${util.escapeHtml(this.#data.name || "this server")}" aria-pressed="${this.is_vip}"></button>`,
                 num: () =>  this.is_vip ? 1 : 0
             },
             // 7: favorite button
             {
-                display: `<button type="button" class="icon-toggle bi ${this.is_favorite ? "bi-star-fill selected" : "bi-star"} fav ${statuses.join(" ")}" data-for="${escapeHtml(this.#data.query)}" title="Favorite" aria-label="Favorite ${escapeHtml(this.#data.name || "this server")}" aria-pressed="${this.is_favorite}"></button>`,
+                display: `<button type="button" class="icon-toggle bi ${this.is_favorite ? "bi-star-fill selected" : "bi-star"} fav ${statuses.join(" ")}" data-for="${util.escapeHtml(this.#data.query)}" title="Favorite" aria-label="Favorite ${util.escapeHtml(this.#data.name || "this server")}" aria-pressed="${this.is_favorite}"></button>`,
                 num: () => this.is_favorite ? 1 : 0
             }
         ]

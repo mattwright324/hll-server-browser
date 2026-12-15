@@ -1,121 +1,16 @@
-body {
-    background-repeat: repeat;
-    font-weight: 350 !important;
-}
-
 a[href] {
     text-decoration: none;
 }
 
-#canvas-container {
-    width: 100% !important;
-    resize: vertical !important;
-    overflow: auto !important;
-}
-
 body {
     position: relative;
-}
-
-.accordion-button {
-    padding: 8px 8px;
-    font-size: 22px;
-}
-
-canvas {
-    /*border: 2px rgba(127,127,127,0.25) dashed;*/
-    border-radius: 5px;
-}
-canvas.drag-mode {
-    cursor: grab !important;
-}
-canvas.draw-mode {
-    cursor: crosshair !important;
-}
-canvas.eraser-mode {
-    cursor: crosshair !important;
-}
-canvas.polygon-mode {
-    cursor: crosshair !important;
-}
-
-.color {
-    display: inline-block;
-    width: 35px;
-    height: 30px;
-    border-radius: 5px;
-    cursor: pointer;
-    text-align: center;
-}
-.color.blue {
-    background-color: #0080ff;
-}
-.color.red {
-    background-color: #ff8080;
-}
-.color.selected {
-    border: 3px dashed lawngreen;
-}
-#text-color-div, #shape-color-div, #line-color-div {
-    flex-wrap: wrap;
-}
-#line-color-div span {
-    margin-left: 5px;
-}
-#shape-color-div span {
-    margin-left: 5px;
-}
-#text-color-div span {
-    margin-left: 5px;
-}
-
-.new-slide {
-    margin-bottom: 3px
-}
-.new-slide .bi-trash-fill {
-    color: red;
-}
-
-.slide {
-    margin-bottom: 3px
-}
-.slide .bi-trash-fill {
-    color: red;
-}
-
-#sp-grid {
-    display: grid;
-    grid-template-columns: repeat(5, 40px);
-    grid-template-rows: repeat(5, 40px);
-    column-gap: 5px;
-    row-gap: 5px;
-}
-
-.sp-toggle {
-    background: rgba(127, 127, 127, 0.5);
-    border-radius: 2px;
-    cursor: pointer;
-}
-
-.sp-toggle.selected {
-    background: rgba(0, 255, 0, 0.5);
+    background-repeat: repeat;
+    font-weight: 350 !important;
 }
 
 label a {
     margin-left: 3px;
     padding-left: 3px;
-}
-
-.sp-toggle.unavailable {
-    background: repeating-linear-gradient(
-            -45deg,
-            transparent,
-            transparent 5px,
-            rgba(127, 127, 127, 0.5) 5px,
-            rgba(127, 127, 127, 0.5) 10px
-    );
-    user-input: none;
-    cursor: default;
 }
 
 .navbar-brand {
@@ -237,17 +132,6 @@ button.loading .countdown, button.loading .spinner {
     border-bottom: none;
     border-bottom-left-radius: 5px;
     border-bottom-right-radius: 5px;
-}
-
-@media only screen and (max-width: 768px) {
-    #canvas-container {
-        height: 450px;
-    }
-}
-@media only screen and (min-width: 769px) {
-    #canvas-container {
-        height: 800px;
-    }
 }
 
 table.dataTable tbody td {

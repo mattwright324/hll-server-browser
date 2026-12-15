@@ -1,8 +1,5 @@
 import {decode, determine} from "gamestate";
-
-const escapeHtml = value => String(value ?? "?").replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;").replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;").replaceAll("'", "&#39;");
+import {escapeHtml} from "util";
 
 export function debugEnabled(search) {
     return new URLSearchParams(search).has("debug");
@@ -32,9 +29,9 @@ export function renderDebugRows(table, servers, enabled) {
         row.innerHTML = `<td colspan="${columnCount}"><small class="text-muted" style="font-family: Consolas, monospace">
             <table class="bit-table"><tbody><tr>${decoded.bits.join("")}</tr>
             <tr>${decoded.sections.join("")}</tr><tr>${decoded.descs.join("")}</tr></tbody></table>
-            Map &amp; Mode: ${escapeHtml(map)}<br>
-            VIP: [${escapeHtml(state.currentVip)} / ${escapeHtml(state.maxVip)}]<br>
-            Queue: [${escapeHtml(state.currentQueue)} / ${escapeHtml(state.maxQueue)}]
+            Map &amp; Mode: ${escapeHtml(map, "?")}<br>
+            VIP: [${escapeHtml(state.currentVip, "?")} / ${escapeHtml(state.maxVip, "?")}]<br>
+            Queue: [${escapeHtml(state.currentQueue, "?")} / ${escapeHtml(state.maxQueue, "?")}]
         </small></td>`;
         this.node().after(row);
     });

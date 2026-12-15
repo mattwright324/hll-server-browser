@@ -2,6 +2,12 @@ export function percent(x, total) {
     return Number(Number(x / total).toFixed(4) * 100).toFixed(2)
 }
 
+export function escapeHtml(value, fallback = "") {
+    return String(value ?? fallback).replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;").replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;").replaceAll("'", "&#39;");
+}
+
 export function countPlayerPlatforms(playerList, {isOnline = true} = {}) {
     if (!isOnline || !Array.isArray(playerList)) return null;
 
