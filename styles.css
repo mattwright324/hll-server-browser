@@ -455,6 +455,10 @@ table.dataTable tbody td {
     text-align: left !important;
 }
 
+div.dt-container table.dataTable thead > tr > th div.dt-column-header {
+    flex-direction: row;
+}
+
 .dt-container .row > * {
     padding: 0;
 }

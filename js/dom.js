@@ -409,6 +409,13 @@ const dom_load = async () => {
             {title: "Server", type: "html"},
         ],
         order: [[1, "desc"], [2, "asc"]],
+        columnDefs: [{
+            "defaultContent": "",
+            "targets": "_all"
+        }, {
+            "width": "100%",
+            "targets": 2
+        }],
         pageLength: -1,
         deferRender: true,
     });
@@ -420,6 +427,13 @@ const dom_load = async () => {
             {title: "Server", type: "html"},
         ],
         order: [[0, "desc"], [1, "asc"]],
+        columnDefs: [{
+            "defaultContent": "",
+            "targets": "_all"
+        }, {
+            "width": "100%",
+            "targets": 1
+        }],
         pageLength: -1,
         deferRender: true,
     });
